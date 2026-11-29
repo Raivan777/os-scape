@@ -393,8 +393,15 @@ export default function Stage4Page() {
         }
 
         // 3. GRAVITASI
+        const prevY = p.y;
         p.vy += GRAVITY;
         p.y += p.vy;
+
+        // Batas atap layar
+        if (p.y <= 8) {
+          p.y = 8;
+          if (p.vy < 0) p.vy = 1.0;
+        }
 
         // 4. LANTAI DASAR
         if (p.y + PLAYER_H >= GROUND_Y) {
@@ -405,8 +412,23 @@ export default function Stage4Page() {
           animRef.current.isDoubleJumping = false;
         }
 
-        // 5. TABRAKAN PLATFORM (Mendarat dari atas)
+        // 5. TABRAKAN PLATFORM (Ke atas = kejedot pada platform solid; Ke bawah = mendarat)
         let nextPlayerX = p.x + moveX;
+
+        if (p.vy < 0) {
+          // leftUpperPlatform (x: 0..330) dibiarkan bisa ditembus dari bawah agar pemain dari titik spawn tidak terjebak
+          const solidCeilings = [midPlatform, rightLowerPlatform, rightUpperPlatform];
+          for (const plat of solidCeilings) {
+            const platBottom = plat.y + plat.h;
+            const isUnderPlat =
+              nextPlayerX + PLAYER_W > plat.x + 4 &&
+              nextPlayerX < plat.x + plat.w - 4;
+            if (isUnderPlat && p.y <= platBottom && prevY >= platBottom - 10) {
+              p.y = platBottom;
+              p.vy = 1.0;
+            }
+          }
+        }
 
         for (const plat of allPlatforms) {
           const horizontallyOver =

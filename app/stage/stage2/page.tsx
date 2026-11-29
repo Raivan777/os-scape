@@ -618,8 +618,27 @@ export default function Stage2Platformer() {
       }
 
       // 6. Gravitasi & Pergerakan Vertikal
+      const prevY = p.y;
       p.vy += GRAVITY;
       let nextY = p.y + p.vy;
+
+      // Batas plafon atas kanvas
+      if (nextY <= 8) {
+        nextY = 8;
+        if (p.vy < 0) p.vy = 1.0;
+      }
+
+      // Logika kejedot pada bagian bawah platform saat melompat ke atas
+      if (p.vy < 0) {
+        for (const plat of platforms) {
+          const platBottom = plat.y + plat.h;
+          const isUnderPlat = p.x + PLAYER_W > plat.x + 4 && p.x < plat.x + plat.w - 4;
+          if (isUnderPlat && nextY <= platBottom && prevY >= platBottom - 10) {
+            nextY = platBottom;
+            p.vy = 1.0;
+          }
+        }
+      }
 
       for (const barrier of activeBarriers) {
         const hOverlap = p.x + PLAYER_W > barrier.x + 2 && p.x < barrier.x + barrier.w - 2;
@@ -632,7 +651,7 @@ export default function Stage2Platformer() {
             animRef.current.isDoubleJumping = false;
           } else if (p.vy < 0 && p.y >= barrier.y + barrier.h - 12 && nextY <= barrier.y + barrier.h) {
             nextY = barrier.y + barrier.h;
-            p.vy = 0;
+            p.vy = 1.0;
           }
         }
       }

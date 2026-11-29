@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import PlayerCharacter from "@/components/PlayerCharacter";
 
 type Platform = { x: number; y: number; w: number; h: number };
 type Job = { id: string; name: string; burst: number };
@@ -14,12 +13,18 @@ export default function Stage6() {
   // Koordinat game memakai kanvas 1024 x 576 (16:9), disesuaikan dengan stage6bg.jpeg.
   const W = 1024;
   const H = 576;
-  const PLAYER_W = 52;
-  const PLAYER_H = 50;
-  const SPEED = 3.8;
-  const JUMP = -13.8;
-  const GRAVITY = 0.48;
   const FLOOR = 548;
+
+  // ─── KONSTANTA PEMAIN & SPRITE (Selaras Stage 1 & Stage 3) ───
+  const VISUAL_W = 54;
+  const VISUAL_H = 82;
+  const PLAYER_W = 44;
+  const PLAYER_H = 76;
+  const MOVE_SPEED = 3.6;
+  // Dikalibrasi untuk tinggi pijakan Stage 6 (y=362 berjarak 186 px dari lantai y=548) dengan double jump
+  const JUMP_POWER = -10.2;
+  const DOUBLE_JUMP_POWER = -10.4;
+  const GRAVITY = 0.52;
 
   // Pijakan disesuaikan dengan struktur platform pada stage6bg.jpeg.
   const platforms: Platform[] = [
@@ -32,14 +37,34 @@ export default function Stage6() {
     { x: 0, y: FLOOR, w: W, h: H - FLOOR }, // lantai utama bawah
   ];
 
-  const [player, setPlayer] = useState({
+  const [playerX, setPlayerX] = useState(55);
+  const [playerY, setPlayerY] = useState(FLOOR - PLAYER_H);
+  const [isJumping, setIsJumping] = useState(false);
+  const [facingLeft, setFacingLeft] = useState(false);
+  const [isWalking, setIsWalking] = useState(false);
+  const [playerSprite, setPlayerSprite] = useState<string>("/idle.png");
+
+  const playerRef = useRef({
     x: 55,
     y: FLOOR - PLAYER_H,
     vy: 0,
     jumping: false,
-    facingRight: true,
+    canDoubleJump: false,
   });
-  const playerRef = useRef(player);
+  const animRef = useRef<{
+    action: "idle" | "walk_r" | "walk_l" | "jump" | "jetpack";
+    frame: number;
+    lastFrameTime: number;
+    facing: "right" | "left";
+    isDoubleJumping: boolean;
+  }>({
+    action: "idle",
+    frame: 0,
+    lastFrameTime: 0,
+    facing: "right",
+    isDoubleJumping: false,
+  });
+
   const keys = useRef(new Set<string>());
   const [nearLever, setNearLever] = useState(false);
   const [miniGameOpen, setMiniGameOpen] = useState(false);
@@ -51,7 +76,21 @@ export default function Stage6() {
   const [missionComplete, setMissionComplete] = useState(false);
   const portalTransitionRef = useRef(false);
 
-  playerRef.current = player;
+  // Preload semua sprite animasi karakter seperti di Stage 1 & 3
+  useEffect(() => {
+    const sprites = [
+      "/idle.png",
+      "/jump-1.png",
+      "/jetpack-1.png",
+      "/jetpack-2.png",
+      ...Array.from({ length: 6 }, (_, i) => `/walk-r-${i + 1}.png`),
+      ...Array.from({ length: 6 }, (_, i) => `/walk-l-${i + 1}.png`),
+    ];
+    sprites.forEach((src) => {
+      const img = new Image();
+      img.src = src;
+    });
+  }, []);
 
   const createJobs = () => {
     const values: number[] = [];
@@ -80,64 +119,130 @@ export default function Stage6() {
       if ([" ", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(key)) {
         event.preventDefault();
       }
+
+      // Lompat & Double Jump (abaikan auto-repeat saat tombol ditahan)
+      if ((key === "w" || key === "arrowup" || key === " ") && !event.repeat) {
+        if (!miniGameOpen && !missionComplete && !enteringPortal) {
+          const p = playerRef.current;
+          if (!p.jumping) {
+            p.vy = JUMP_POWER;
+            p.jumping = true;
+            p.canDoubleJump = true;
+            animRef.current.isDoubleJumping = false;
+          } else if (p.canDoubleJump) {
+            p.vy = DOUBLE_JUMP_POWER;
+            p.canDoubleJump = false;
+            animRef.current.isDoubleJumping = true;
+          }
+        }
+      }
+
+      if (key === "a" || key === "arrowleft") {
+        setFacingLeft(true);
+        setIsWalking(true);
+        animRef.current.facing = "left";
+      } else if (key === "d" || key === "arrowright") {
+        setFacingLeft(false);
+        setIsWalking(true);
+        animRef.current.facing = "right";
+      }
+
       keys.current.add(key);
     };
-    const up = (event: KeyboardEvent) => keys.current.delete(event.key.toLowerCase());
+    const up = (event: KeyboardEvent) => {
+      const key = event.key.toLowerCase();
+      keys.current.delete(key);
+
+      const stillLeft = keys.current.has("a") || keys.current.has("arrowleft");
+      const stillRight = keys.current.has("d") || keys.current.has("arrowright");
+
+      if (stillLeft) {
+        setFacingLeft(true);
+        setIsWalking(true);
+        animRef.current.facing = "left";
+      } else if (stillRight) {
+        setFacingLeft(false);
+        setIsWalking(true);
+        animRef.current.facing = "right";
+      } else if (key === "a" || key === "arrowleft" || key === "d" || key === "arrowright") {
+        setIsWalking(false);
+      }
+    };
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", up);
     return () => {
       window.removeEventListener("keydown", down);
       window.removeEventListener("keyup", up);
     };
-  }, [nearLever, miniGameOpen, missionComplete]);
+  }, [nearLever, miniGameOpen, missionComplete, enteringPortal]);
 
   useEffect(() => {
     let raf = 0;
     const loop = () => {
-      if (!miniGameOpen && !missionComplete) {
-        const p = { ...playerRef.current };
+      if (!miniGameOpen && !missionComplete && !enteringPortal) {
+        const p = playerRef.current;
         const input = keys.current;
-        let dx = 0;
+        let moveX = 0;
         if (input.has("a") || input.has("arrowleft")) {
-          dx -= SPEED;
-          p.facingRight = false;
+          moveX -= MOVE_SPEED;
+          setFacingLeft(true);
+          animRef.current.facing = "left";
         }
         if (input.has("d") || input.has("arrowright")) {
-          dx += SPEED;
-          p.facingRight = true;
+          moveX += MOVE_SPEED;
+          setFacingLeft(false);
+          animRef.current.facing = "right";
         }
-        if ((input.has("w") || input.has("arrowup") || input.has(" ")) && !p.jumping) {
-          p.vy = JUMP;
-          p.jumping = true;
-        }
+        setIsWalking(moveX !== 0);
 
+        let nextX = Math.max(0, Math.min(W - PLAYER_W, p.x + moveX));
+
+        // Gerbang akses sisi kanan terbuka setelah puzzle SJF selesai.
+        const barrier = { x: 748, y: 310, w: 10, h: 238 };
+        if (!gateOpen && p.y + PLAYER_H > barrier.y && p.y < barrier.y + barrier.h) {
+          if (moveX > 0 && p.x + PLAYER_W <= barrier.x + 4 && nextX + PLAYER_W > barrier.x) {
+            nextX = barrier.x - PLAYER_W;
+          } else if (moveX < 0 && p.x >= barrier.x + barrier.w - 4 && nextX < barrier.x + barrier.w) {
+            nextX = barrier.x + barrier.w;
+          }
+        }
+        p.x = nextX;
+
+        const prevY = p.y;
         const oldBottom = p.y + PLAYER_H;
-        p.x = Math.max(0, Math.min(W - PLAYER_W, p.x + dx));
         p.vy += GRAVITY;
         p.y += p.vy;
+
+        // Batas atap layar
+        if (p.y <= 8) {
+          p.y = 8;
+          if (p.vy < 0) p.vy = 1.0;
+        }
+
+        // Logika kejedot pada bagian bawah platform saat melompat ke atas
+        if (p.vy < 0) {
+          for (const plat of platforms) {
+            if (plat.y >= FLOOR) continue;
+            const platBottom = plat.y + plat.h;
+            const isUnderPlat = p.x + PLAYER_W > plat.x + 4 && p.x < plat.x + plat.w - 4;
+            if (isUnderPlat && p.y <= platBottom && prevY >= platBottom - 10) {
+              p.y = platBottom;
+              p.vy = 1.0;
+            }
+          }
+        }
 
         // Landing collision: hanya mendarat saat bergerak turun melewati top platform.
         for (const plat of platforms) {
           const bottom = p.y + PLAYER_H;
           const horizontal = p.x + PLAYER_W > plat.x && p.x < plat.x + plat.w;
-          if (horizontal && p.vy >= 0 && oldBottom <= plat.y + 8 && bottom >= plat.y) {
+          if (horizontal && p.vy >= 0 && oldBottom <= plat.y + 12 && bottom >= plat.y) {
             p.y = plat.y - PLAYER_H;
             p.vy = 0;
             p.jumping = false;
+            p.canDoubleJump = false;
+            animRef.current.isDoubleJumping = false;
           }
-        }
-
-        // Gerbang akses sisi kanan terbuka setelah puzzle SJF selesai.
-        const barrier = { x: 748, y: 310, w: 10, h: 238 };
-        if (
-          !gateOpen &&
-          p.x + PLAYER_W > barrier.x &&
-          p.x < barrier.x + barrier.w &&
-          p.y + PLAYER_H > barrier.y &&
-          p.y < barrier.y + barrier.h
-        ) {
-          if (dx > 0) p.x = barrier.x - PLAYER_W;
-          else if (dx < 0) p.x = barrier.x + barrier.w;
         }
 
         // Titik konsol/tuas pada pijakan tengah (x: 475, y: 274).
@@ -155,14 +260,67 @@ export default function Stage6() {
           }, 350);
         }
 
-        playerRef.current = p;
-        setPlayer(p);
+        // Update animasi sprite karakter (sama persis dengan Stage 1 & Stage 3)
+        const ar = animRef.current;
+        const nowAnim = performance.now();
+        const isAirborne = p.jumping || Math.abs(p.vy) > 0.05;
+        const isFacingLeft = ar.facing === "left";
+        const walking = moveX !== 0;
+
+        let nextSprite = "/idle.png";
+        if (isAirborne) {
+          const isDoubleJump = ar.isDoubleJumping || (!p.canDoubleJump && p.jumping);
+          if (isDoubleJump) {
+            if (ar.action !== "jetpack") {
+              ar.action = "jetpack";
+              ar.frame = 1;
+              ar.lastFrameTime = nowAnim;
+            } else if (nowAnim - ar.lastFrameTime >= 100) {
+              ar.frame = ar.frame === 1 ? 2 : 1;
+              ar.lastFrameTime = nowAnim;
+            }
+            nextSprite = `/jetpack-${ar.frame}.png`;
+          } else {
+            ar.action = "jump";
+            ar.frame = 1;
+            nextSprite = "/jump-1.png";
+          }
+        } else if (walking && !isFacingLeft) {
+          if (ar.action !== "walk_r") {
+            ar.action = "walk_r";
+            ar.frame = 1;
+            ar.lastFrameTime = nowAnim;
+          } else if (nowAnim - ar.lastFrameTime >= 120) {
+            ar.frame = (ar.frame % 6) + 1;
+            ar.lastFrameTime = nowAnim;
+          }
+          nextSprite = `/walk-r-${ar.frame}.png`;
+        } else if (walking && isFacingLeft) {
+          if (ar.action !== "walk_l") {
+            ar.action = "walk_l";
+            ar.frame = 1;
+            ar.lastFrameTime = nowAnim;
+          } else if (nowAnim - ar.lastFrameTime >= 120) {
+            ar.frame = (ar.frame % 6) + 1;
+            ar.lastFrameTime = nowAnim;
+          }
+          nextSprite = `/walk-l-${ar.frame}.png`;
+        } else {
+          ar.action = "idle";
+          ar.frame = 0;
+          nextSprite = "/idle.png";
+        }
+
+        setPlayerSprite(nextSprite);
+        setPlayerX(p.x);
+        setPlayerY(p.y);
+        setIsJumping(p.jumping);
       }
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  }, [miniGameOpen, missionComplete, gateOpen, portalActive, router]);
+  }, [miniGameOpen, missionComplete, enteringPortal, gateOpen, portalActive, router]);
 
   const handleDrop = (index: number, job: Job) => {
     setQueue((previous) => {
@@ -278,16 +436,48 @@ export default function Stage6() {
           />
         )}
 
-        {/* Sprite astronaut memakai komponen PlayerCharacter */}
-        <PlayerCharacter
-          x={player.x - 12}
-          y={player.y - 32}
-          width={52}
-          height={50}
-          facingRight={player.facingRight}
-          isHurt={false}
-          enteringPortal={enteringPortal}
-        />
+        {/* Karakter astronot memakai sprite & animasi lengkap selaras Stage 1 & Stage 3 */}
+        <div
+          className="absolute z-30 pointer-events-none transition-opacity duration-300"
+          style={{
+            left: `${playerX}px`,
+            top: `${playerY}px`,
+            width: `${PLAYER_W}px`,
+            height: `${PLAYER_H}px`,
+            opacity: enteringPortal ? 0 : 1,
+          }}
+        >
+          {/* Kontainer visual VISUAL_W x VISUAL_H terpusat pada hitbox */}
+          <div
+            className="absolute"
+            style={{
+              left: `${(PLAYER_W - VISUAL_W) / 2}px`,
+              bottom: "0px",
+              width: `${VISUAL_W}px`,
+              height: `${VISUAL_H}px`,
+            }}
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={playerSprite}
+              alt="Player"
+              draggable={false}
+              className="absolute select-none pointer-events-none drop-shadow-[0_4px_12px_rgba(0,0,0,0.8)]"
+              style={{
+                width: `${VISUAL_H}px`,
+                height: `${VISUAL_H}px`,
+                bottom: 0,
+                left: "50%",
+                objectFit: "contain",
+                objectPosition: "center bottom",
+                transform: ((isJumping || !isWalking) && facingLeft)
+                  ? "translateX(-50%) scaleX(-1)"
+                  : "translateX(-50%)",
+                transformOrigin: "center bottom",
+              }}
+            />
+          </div>
+        </div>
 
         {/* Portal status di sisi kanan bawah */}
         <div

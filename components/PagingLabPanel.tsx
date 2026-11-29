@@ -595,7 +595,7 @@ export default function PagingLabPanel({ onClose }: PagingLabPanelProps) {
               <div className="rounded-xl border border-emerald-500/30 bg-emerald-950/20 p-3 text-xs text-gray-300 flex items-start gap-2.5">
                 <span className="text-emerald-300 text-base">⚖️</span>
                 <p className="leading-relaxed">
-                  Mengapa ukuran page ada yang 2 KB, 4 KB, dan 8 KB? Ini adalah kompromi (*trade-off*) antara <strong className="text-amber-300">ruang memori yang terbuang</strong> dan <strong className="text-cyan-300">panjang buku catatan (Page Table)</strong>.
+                  Mengapa ukuran page ada yang 2 KB, 4 KB, dan 8 KB? Ini adalah kompromi (<em>trade-off</em>) antara <strong className="text-amber-300">ruang memori yang terbuang</strong> dan <strong className="text-cyan-300">panjang buku catatan (Page Table)</strong>.
                 </p>
               </div>
 
@@ -646,7 +646,7 @@ export default function PagingLabPanel({ onClose }: PagingLabPanelProps) {
                     </div>
                   </div>
                   <p className="text-[10px] text-amber-200/80 pt-1 border-t border-amber-500/20">
-                    Titik temu paling ideal (*sweet spot*) antara efisiensi memori dan ukuran tabel.
+                    Titik temu paling ideal (<em>sweet spot</em>) antara efisiensi memori dan ukuran tabel.
                   </p>
                 </div>
 

@@ -2196,47 +2196,77 @@ export default function Stage3Page() {
               </button>
             </div>
 
-            <div className="space-y-4 text-xs md:text-sm text-gray-200 leading-relaxed font-sans">
+            <div className="space-y-3.5 text-xs md:text-sm text-gray-200 leading-relaxed font-sans">
               <section className="rounded-xl border border-cyan-500/20 bg-cyan-950/20 p-4">
-                <h4 className="font-bold text-cyan-300 font-mono mb-1">
-                  1. Mengapa Menggunakan Paging?
+                <h4 className="font-bold text-cyan-300 font-mono mb-1.5">
+                  1. Konsep Paging: Page, Frame, dan Page Table
                 </h4>
-                <p className="text-gray-300 text-xs">
-                  Paging membagi memori logis proses menjadi blok berukuran seragam bernama <strong className="text-white">Page</strong>, dan memori fisik RAM menjadi <strong className="text-white">Frame</strong> berukuran persis sama. Hal ini sepenuhnya menghilangkan <strong className="text-rose-300">Fragmentasi Eksternal</strong> karena proses dapat ditempatkan di frame mana pun yang bebas secara terpisah (*non-contiguous*).
+                <p className="text-gray-300 text-xs leading-relaxed">
+                  Berbeda dengan alokasi kontigu di Stage 2, <strong className="text-white">Paging</strong> membagi program menjadi potongan berukuran seragam bernama <strong className="text-cyan-300">Page</strong>, dan membagi memori fisik RAM (32 KB) menjadi slot bernama <strong className="text-emerald-300">Frame</strong>. Karena ukurannya sama, tiap Page dapat ditempatkan di Frame kosong mana saja secara terpisah (<em>non-contiguous</em>) sehingga <strong className="text-rose-300">Fragmentasi Eksternal</strong> hilang.
                 </p>
+                <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
+                  <div className="rounded-lg bg-black/40 border border-white/10 p-2.5 text-gray-300">
+                    <strong className="text-purple-300 font-mono block mb-0.5">Page Table</strong>
+                    Buku catatan kernel yang mencatat setiap nomor Page berada di nomor Frame mana di RAM.
+                  </div>
+                  <div className="rounded-lg bg-black/40 border border-rose-500/25 p-2.5 text-gray-300">
+                    <strong className="text-rose-300 font-mono block mb-0.5">Frame Terkunci (OMNI_SYS)</strong>
+                    Slot RAM yang sudah ditempati oleh sistem operasi inti sehingga tidak boleh ditimpa proses lain.
+                  </div>
+                </div>
               </section>
 
               <section className="rounded-xl border border-amber-500/20 bg-amber-950/20 p-4">
-                <h4 className="font-bold text-amber-300 font-mono mb-1">
-                  2. Fragmentasi Internal (Internal Fragmentation)
+                <h4 className="font-bold text-amber-300 font-mono mb-1.5">
+                  2. Fragmentasi Internal &amp; Perbandingan Ukuran Page (2K, 4K, 8K)
                 </h4>
-                <p className="text-gray-300 text-xs">
-                  Karena ukuran page bersifat tetap, sisa memori pada <strong className="text-white">page terakhir proses</strong> yang tidak terpakai habis akan terbuang sia-sia.
-                  <br />
-                  <span className="font-mono text-amber-200 text-[11px]">
-                    Rumus: Fragmentasi Internal = Ukuran Page - Memori Terpakai Aktual
-                  </span>
+                <p className="text-gray-300 text-xs leading-relaxed">
+                  Karena ukuran tiap blok tetap, sisa ruang pada <strong className="text-white">page terakhir</strong> suatu proses yang tidak penuh akan terbuang (<em>fragmentasi internal</em>). Di terminal nanti, kamu akan menguji tiga mode ukuran page (<strong className="text-amber-300">2 KB, 4 KB, dan 8 KB</strong>) untuk melihat kompromi antara ruang yang terbuang dan panjangnya Page Table.
                 </p>
+                <div className="mt-2 font-mono text-[11px] bg-black/50 p-2.5 rounded-lg border border-amber-500/30 text-amber-200 space-y-1">
+                  <div>Rumus: Fragmentasi Internal = Ukuran Page - Sisa Terpakai pada Page Terakhir</div>
+                  <div className="text-gray-400">
+                    Contoh di Stage 3: Nav-Module (9 KB) dengan Page 4 KB butuh 3 Page (4 + 4 + 1 KB), sehingga Page terakhir menyisakan 3 KB terbuang.
+                  </div>
+                </div>
               </section>
 
               <section className="rounded-xl border border-purple-500/20 bg-purple-950/20 p-4">
-                <h4 className="font-bold text-purple-300 font-mono mb-1">
-                  3. Rumus Translasi Alamat Fisik (MMU Hardware)
+                <h4 className="font-bold text-purple-300 font-mono mb-1.5">
+                  3. Translasi Alamat Fisik MMU (Kunci Firewall &amp; Lab Paging)
                 </h4>
+                <p className="text-gray-300 text-xs mb-2">
+                  Program hanya memakai <strong className="text-white">Alamat Logis</strong>. Komponen hardware <strong className="text-purple-300">MMU</strong> menerjemahkannya ke alamat RAM lewat 3 langkah berikut:
+                </p>
                 <div className="font-mono text-xs space-y-1 bg-black/50 p-3 rounded-lg border border-purple-500/30 text-purple-200">
-                  <p>&bull; Page Number = floor(Logical Address / Page Size)</p>
-                  <p>&bull; Offset = Logical Address % Page Size</p>
+                  <p>&bull; Langkah 1 — Page Number (p) = floor(Logical Address / Page Size)</p>
+                  <p>&bull; Langkah 2 — Offset (d) = Logical Address % Page Size</p>
                   <p className="pt-1 text-white font-bold">
-                    &bull; Physical Address = (Frame Number × Page Size) + Offset
+                    &bull; Langkah 3 — Physical Address = (Frame Number di Page Table &times; Page Size) + Offset
+                  </p>
+                  <p className="pt-1.5 text-[10px] text-gray-400 border-t border-white/10">
+                    Catatan Lab Paging: <strong className="text-amber-300">Page Fault</strong> terjadi jika Page belum dimasukkan ke Frame RAM, sedangkan <strong className="text-rose-300">Segmentation Fault</strong> muncul jika alamat melebihi ukuran proses.
                   </p>
                 </div>
               </section>
             </div>
 
-            <div className="flex justify-end pt-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
               <button
                 type="button"
                 onClick={() => {
+                  setHasReadMaterial(true);
+                  setShowManualModal(false);
+                  setShowLabModal(true);
+                }}
+                className="rounded-xl border border-cyan-400/50 bg-cyan-950/50 px-4 py-2 font-mono text-xs font-bold text-cyan-300 hover:bg-cyan-900/60 transition"
+              >
+                🧪 Uji Coba di Lab Paging
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setHasReadMaterial(true);
                   setShowManualModal(false);
                   if (!isAllModesCompleted) {
                     triggerAlert("✅ Log Manual OMNI dipelajari! Terminal Page Mapper di meja tengah sekarang terbuka.");
@@ -2379,7 +2409,7 @@ export default function Stage3Page() {
                 <span>[ANALISIS ARSITEKTUR] MENGAPA PAGE SIZE 4 KB MENJADI STANDAR MODERN</span>
               </h4>
               <p className="text-gray-300 text-[11px]">
-                Dalam desain sistem operasi dan prosesor modern (seperti arsitektur x86 dan ARM64), ukuran <strong className="text-white">Page 4 KB</strong> dipilih sebagai standar utama karena menghasilkan kompromi (*trade-off*) paling seimbang:
+                Dalam desain sistem operasi dan prosesor modern (seperti arsitektur x86 dan ARM64), ukuran <strong className="text-white">Page 4 KB</strong> dipilih sebagai standar utama karena menghasilkan kompromi (<em>trade-off</em>) paling seimbang:
               </p>
               <ul className="list-disc list-inside space-y-1 text-gray-300 text-[11px] pt-1">
                 <li>
@@ -2389,7 +2419,7 @@ export default function Stage3Page() {
                   <strong className="text-white">Page 8 KB (Besar):</strong> Tabel sangat ringkas (hanya 3 entri), tetapi menyebabkan <strong className="text-rose-400">10 KB fragmentasi internal</strong> (~41.7% alokasi memori terbuang sia-sia).
                 </li>
                 <li>
-                  <strong className="text-amber-300">Page 4 KB (Sedang):</strong> Merupakan titik temu paling efisien (*sweet spot*) antara efisiensi pemanfaatan ruang fisik dan ukuran Page Table di kernel.
+                  <strong className="text-amber-300">Page 4 KB (Sedang):</strong> Merupakan titik temu paling efisien (<em>sweet spot</em>) antara efisiensi pemanfaatan ruang fisik dan ukuran Page Table di kernel.
                 </li>
               </ul>
             </div>
