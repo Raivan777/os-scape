@@ -430,13 +430,8 @@ export default function Stage4Page() {
           animRef.current.isDoubleJumping = false;
         }
 
-<<<<<<< HEAD
-        // 3. GRAVITASI
-        const prevY = p.y;
-        p.vy += GRAVITY;
-        p.y += p.vy;
-=======
         // 3. GRAVITASI (dengan batas atas agar tidak keluar kanvas)
+        const prevY = p.y;
         p.vy += GRAVITY * dtScale;
         p.y += p.vy * dtScale;
 
@@ -444,7 +439,6 @@ export default function Stage4Page() {
           p.y = MIN_Y;
           if (p.vy < 0) p.vy = 0;
         }
->>>>>>> 5d345dc (fix(stage4): align BTN 1 and level 5 portal, fix pathing and bounds. finishing)
 
         // Batas atap layar
         if (p.y <= 8) {
@@ -461,13 +455,8 @@ export default function Stage4Page() {
           animRef.current.isDoubleJumping = false;
         }
 
-<<<<<<< HEAD
-        // 5. TABRAKAN PLATFORM (Ke atas = kejedot pada platform solid; Ke bawah = mendarat)
-        let nextPlayerX = p.x + moveX;
-=======
-        // 5. TABRAKAN PLATFORM (Mendarat dari atas)
+        // 5. TABRAKAN PLATFORM (Ke atas = kejedot ceiling; horizontal dibatasi MIN_X..MAX_X)
         let nextPlayerX = Math.max(MIN_X, Math.min(p.x + moveX, MAX_X));
->>>>>>> 5d345dc (fix(stage4): align BTN 1 and level 5 portal, fix pathing and bounds. finishing)
 
         if (p.vy < 0) {
           // leftUpperPlatform (x: 0..330) dibiarkan bisa ditembus dari bawah agar pemain dari titik spawn tidak terjebak
