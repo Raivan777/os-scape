@@ -22,9 +22,9 @@ export default function Stage6() {
   const PLAYER_H = 56;
 
   const SPEED = 3.8;
-  const JUMP = -14.8;
-  const DOUBLE_JUMP = -15.2; // [BARU] dorongan jet, sedikit lebih kuat
-  const GRAVITY = 0.48;
+  const JUMP = -9.4;
+  const DOUBLE_JUMP = -10.4; // [BARU] dorongan jet untuk jangkauan pijakan tinggi Stage 6
+  const GRAVITY = 0.52;
   const MAX_FALL_SPEED = 14;
 
   // ==========================================
