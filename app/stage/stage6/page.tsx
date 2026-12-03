@@ -22,9 +22,9 @@ export default function Stage6() {
   const PLAYER_H = 56;
 
   const SPEED = 3.8;
-  const JUMP = -9.4;
-  const DOUBLE_JUMP = -10.4; // [BARU] dorongan jet untuk jangkauan pijakan tinggi Stage 6
-  const GRAVITY = 0.52;
+  const JUMP = -10.8;
+  const DOUBLE_JUMP = -8.2; // [BARU] dorongan jet, sedikit lebih kuat
+  const GRAVITY = 0.48;
   const MAX_FALL_SPEED = 14;
 
   // ==========================================
@@ -187,39 +187,39 @@ export default function Stage6() {
   const MOD1_QUIZ = [
     {
       question:
-        "1. Berkas omni.dat belum terdaftar di File Table. Setelah Create File berhasil, bagaimana kondisi entri berkas tersebut?",
+        "1. Berkas baru akan dibuat dengan operasi Create File. Menurut materi, bagaimana urutan langkah yang dilakukan sistem?",
       options: [
-        "size = 64, cursor = 0, blocks = [0] (langsung dialokasikan 1 blok)",
-        "size = 0, cursor = 64, blocks = [] (cursor di akhir blok)",
-        "size = 0, cursor = 0, blocks = [] (kosong, belum ada blok)",
-      ],
-      correctIndex: 2,
-      explanation:
-        "Create File hanya mendaftarkan entri baru di File Table dengan size = 0, cursor = 0, dan blocks = []. Blok baru dialokasikan nanti saat Write File dijalankan.",
-    },
-    {
-      question:
-        "2. Pada Write File, apa arti end_pos dan apa yang terjadi jika blok kosong di free bitmap kurang dari needed_blocks?",
-      options: [
-        "end_pos = cursor + data_len adalah posisi akhir tulis; jika blok kurang, alokasi dibatalkan (rollback) dan mengembalikan error ruang habis",
-        "end_pos = data_len adalah ukuran blok; jika blok kurang, blok berkas lain ditimpa",
-        "end_pos = cursor - data_len adalah posisi awal tulis; jika blok kurang, ukuran blok diperbesar otomatis",
-      ],
-      correctIndex: 0,
-      explanation:
-        "end_pos = cursor + data_len menunjukkan posisi akhir data yang akan ditulis. Bila free bitmap tidak punya cukup blok kosong, alokasi parsial dibatalkan (rollback) dan sistem mengembalikan error kehabisan ruang.",
-    },
-    {
-      question:
-        "3. Dengan B = 64 byte dan 8 blok kosong, berkas omni.dat baru (cursor = 0) ditulis sebanyak 200 byte. Berapa needed_blocks dan berapa blok yang masih bebas setelahnya?",
-      options: [
-        "needed_blocks = 3, sisa blok bebas = 5",
-        "needed_blocks = 4, sisa blok bebas = 4",
-        "needed_blocks = 4, sisa blok bebas = 3",
+        "Tambah entry di direktori, lalu cari free space, lalu alokasikan inode",
+        "Cari free space, lalu alokasikan file control block (inode), lalu tambah entry di direktori",
+        "Alokasikan inode, lalu salin data dari memori ke disk, lalu geser file pointer",
       ],
       correctIndex: 1,
       explanation:
-        "end_pos = 0 + 200 = 200. needed_blocks = ceil(200 / 64) = ceil(3,125) = 4. Sisa blok bebas = 8 - 4 = 4.",
+        "Create dimulai dengan mencari free space, kemudian mengalokasikan file control block (inode), dan terakhir menambah entry di direktori. Pilihan ketiga adalah campuran dengan langkah Write, bukan alur Create.",
+    },
+    {
+      question:
+        "2. Proses sudah memanggil open() dan menerima file descriptor (fd). Mengapa operasi Write tidak perlu mencari file di direktori lagi?",
+      options: [
+        "Karena Write menulis langsung ke direktori tanpa melewati open-file table",
+        "Karena file pointer menyimpan seluruh isi direktori",
+        "Karena direktori hanya dicari sekali saat open(); setelah itu proses memakai fd untuk mengambil entry di open-file table",
+      ],
+      correctIndex: 2,
+      explanation:
+        "open() mencari file di direktori, memeriksa permission, lalu memberi fd. Operasi berikutnya (read, write, seek) cukup memakai fd untuk mengambil entry di open-file table, sehingga direktori tidak dicari lagi.",
+    },
+    {
+      question:
+        "3. Manakah urutan langkah Write File yang benar menurut materi?",
+      options: [
+        "Ambil fd dari open-file table, salin data dari memori ke disk, lalu geser file pointer serta update size & mtime",
+        "Salin data dari disk ke buffer, geser file pointer, lalu tutup file",
+        "Cari free space, alokasikan inode, lalu tambah entry di direktori",
+      ],
+      correctIndex: 0,
+      explanation:
+        "Write mengambil fd dari open-file table, menyalin data dari memori ke disk mulai dari posisi file pointer, lalu menggeser file pointer dan memperbarui size & mtime. Pilihan kedua adalah alur Read, sedangkan pilihan ketiga adalah alur Create.",
     },
   ];
 
@@ -230,39 +230,39 @@ export default function Stage6() {
   const MOD2_QUIZ = [
     {
       question:
-        "1. Pada Read File, apa yang terjadi jika length yang diminta lebih besar daripada sisa data dari posisi cursor sampai akhir berkas?",
+        "1. Apa yang terjadi saat operasi Reposition File (lseek) dijalankan?",
       options: [
-        "Sistem tetap membaca tepat length byte dan sisanya diisi nol",
-        "Hanya size - cursor byte yang terbaca (dibatasi akhir berkas), lalu cursor maju sejumlah byte yang terbaca",
-        "Operasi selalu ditolak dan cursor dikembalikan ke 0",
-      ],
-      correctIndex: 1,
-      explanation:
-        "Jumlah byte yang terbaca dibatasi oleh akhir berkas: bytes_read = min(length, size - cursor). Setelah itu cursor maju sebanyak bytes_read, bukan sebanyak length yang diminta.",
-    },
-    {
-      question:
-        "2. Berkas omni.dat berukuran size = 200 byte. Pernyataan mana tentang Reposition File (seek) yang benar?",
-      options: [
-        "seek ke posisi 250 valid karena berkas otomatis diperpanjang menjadi 250 byte",
-        "seek ke posisi -10 valid dan cursor otomatis menjadi 0",
-        "seek ke posisi 100 valid (0 <= 100 <= 200): hanya cursor yang berubah, size dan isi data tetap",
+        "Data dibaca dari disk ke buffer, lalu file pointer digeser",
+        "Entry file dihapus dari direktori lalu dibuat ulang",
+        "Entry diambil dari open-file table dan file pointer diset ke posisi baru, tanpa I/O disk",
       ],
       correctIndex: 2,
       explanation:
-        "Seek hanya valid jika 0 <= new_pos <= size. Posisi 250 (melebihi size) dan -10 (negatif) ditolak. Seek ke 100 hanya memindahkan cursor tanpa mengubah size, isi data, maupun alokasi blok.",
+        "Reposition hanya mengambil entry di open-file table lalu mengatur file pointer ke posisi baru (lseek). Prosesnya selesai tanpa I/O disk, dan isi file tidak berubah.",
     },
     {
       question:
-        "3. Berkas omni.dat berukuran size = 200 byte, B = 64. Dilakukan seek(100) lalu Read File sebanyak 50 byte. Pada blok dan offset mana pembacaan dimulai, dan berapa cursor setelah membaca?",
+        "2. Manakah urutan langkah Read File yang benar menurut materi?",
       options: [
-        "Blok indeks 1 (blok ke-2), offset 36, cursor akhir = 150",
-        "Blok indeks 1 (blok ke-2), offset 36, cursor akhir = 100",
-        "Blok indeks 2 (blok ke-3), offset 4, cursor akhir = 150",
+        "Ambil fd dari open-file table, salin data dari disk ke buffer, lalu geser file pointer",
+        "Cari entry di direktori, hapus directory entry, lalu bebaskan block data",
+        "Ambil fd dari open-file table, salin data dari memori ke disk, lalu update size & mtime",
       ],
       correctIndex: 0,
       explanation:
-        "seek(100) valid karena 0 <= 100 <= 200, jadi cursor = 100. Blok = 100 // 64 = 1 (blok ke-2) dan offset = 100 % 64 = 36. bytes_read = min(50, 200 - 100) = 50, sehingga cursor akhir = 100 + 50 = 150.",
+        "Read mengambil fd dari open-file table, menyalin data dari disk ke buffer mulai dari posisi file pointer, lalu menggeser file pointer. Pilihan kedua adalah alur Delete, sedangkan pilihan ketiga adalah alur Write.",
+    },
+    {
+      question:
+        "3. Program menulis \"halo\\n\" (5 byte) lewat fd sehingga file pointer = 5. Agar Read membaca isi file dari awal, apa yang harus dilakukan?",
+      options: [
+        "Langsung read(fd, buf, 5), karena Read selalu mulai dari awal file",
+        "Panggil lseek(fd, 0, SEEK_SET) dulu agar file pointer = 0, baru read(fd, buf, 5)",
+        "Panggil close(fd) lalu buat ulang file yang sama dengan Create",
+      ],
+      correctIndex: 1,
+      explanation:
+        "Read dan Write memakai file pointer yang sama. Setelah Write, pointer berada di posisi 5, sehingga Read akan mulai dari sana. lseek(fd, 0, SEEK_SET) memindahkan pointer ke 0 tanpa I/O disk, lalu read(fd, buf, 5) menyalin data dari disk ke buffer.",
     },
   ];
 
@@ -1885,10 +1885,10 @@ export default function Stage6() {
 
                 {mod1Step === "materi" ? (
                   <div className="space-y-4 font-serif leading-relaxed text-slate-200">
-                    {/* Setting dunia */}
+                    {/* Sumber materi */}
                     <div className="rounded-lg border border-cyan-400/40 bg-cyan-950/30 px-4 py-2.5 font-mono text-xs text-cyan-200">
-                      SETTING SISTEM BERKAS: B = 64 byte per blok • Total 8 blok
-                      • Berkas: <strong>omni.dat</strong>
+                      SUMBER MATERI: Pertemuan 10 • Manajemen Berkas •{" "}
+                      <strong>Operasi File &amp; Open-file Table</strong>
                     </div>
 
                     {/* 1. Pengertian */}
@@ -1902,11 +1902,13 @@ export default function Stage6() {
                         </h3>
                       </div>
                       <p className="text-slate-300">
-                        <strong className="text-slate-100">Create File</strong>{" "}
-                        mendaftarkan berkas baru ke sistem berkas.{" "}
-                        <strong className="text-slate-100">Write File</strong>{" "}
-                        menulis data ke berkas mulai dari posisi cursor, dengan
-                        mengalokasikan blok penyimpanan sesuai kebutuhan.
+                        <strong className="text-slate-100">Create</strong>{" "}
+                        membuat file baru beserta entry-nya di direktori.{" "}
+                        <strong className="text-slate-100">Write</strong>{" "}
+                        menulis data mulai dari posisi file pointer. Semua
+                        operasi ini dijalankan lewat system call: file harus
+                        di-<em>open</em> dulu sebelum dibaca atau ditulis, lalu
+                        di-<em>close</em> setelah selesai.
                       </p>
                     </section>
 
@@ -1921,53 +1923,59 @@ export default function Stage6() {
                         </h3>
                       </div>
                       <dl className="space-y-2">
-                        <div className="grid grid-cols-[110px_1fr] gap-3">
+                        <div className="grid grid-cols-[140px_1fr] gap-3">
                           <dt className="font-mono text-sm font-bold text-cyan-300">
-                            File Table
+                            System call
                           </dt>
                           <dd className="text-slate-300">
-                            Daftar entri semua berkas (nama, size, cursor,
-                            blocks).
+                            Jalur permintaan aplikasi ke OS. Aplikasi tidak
+                            pernah mengakses disk secara langsung.
                           </dd>
                         </div>
-                        <div className="grid grid-cols-[110px_1fr] gap-3">
+                        <div className="grid grid-cols-[140px_1fr] gap-3">
                           <dt className="font-mono text-sm font-bold text-cyan-300">
-                            size
+                            Directory entry
                           </dt>
                           <dd className="text-slate-300">
-                            Ukuran berkas dalam byte.
+                            Menghubungkan nama file dengan atribut dan
+                            lokasinya. Di ext4, isinya nama + nomor inode.
                           </dd>
                         </div>
-                        <div className="grid grid-cols-[110px_1fr] gap-3">
+                        <div className="grid grid-cols-[140px_1fr] gap-3">
                           <dt className="font-mono text-sm font-bold text-cyan-300">
-                            cursor
+                            Inode
                           </dt>
                           <dd className="text-slate-300">
-                            Posisi baca/tulis saat ini.
+                            File control block: menyimpan atribut file (type,
+                            size, owner, permission, timestamp) dan pointer ke
+                            block data.
                           </dd>
                         </div>
-                        <div className="grid grid-cols-[110px_1fr] gap-3">
+                        <div className="grid grid-cols-[140px_1fr] gap-3">
                           <dt className="font-mono text-sm font-bold text-cyan-300">
-                            blocks
+                            File descriptor
                           </dt>
                           <dd className="text-slate-300">
-                            Daftar nomor blok milik berkas.
+                            Nomor (fd) yang diberikan open() dan dipakai proses
+                            untuk operasi berikutnya.
                           </dd>
                         </div>
-                        <div className="grid grid-cols-[110px_1fr] gap-3">
+                        <div className="grid grid-cols-[140px_1fr] gap-3">
                           <dt className="font-mono text-sm font-bold text-cyan-300">
-                            Free bitmap
+                            Open-file table
                           </dt>
                           <dd className="text-slate-300">
-                            Penanda blok mana yang masih kosong.
+                            Per-process table menyimpan file pointer dan access
+                            mode. System-wide table menyimpan lokasi di disk,
+                            size, dan open count.
                           </dd>
                         </div>
-                        <div className="grid grid-cols-[110px_1fr] gap-3">
+                        <div className="grid grid-cols-[140px_1fr] gap-3">
                           <dt className="font-mono text-sm font-bold text-cyan-300">
-                            B
+                            File pointer
                           </dt>
                           <dd className="text-slate-300">
-                            Ukuran satu blok (64 byte).
+                            Posisi baca/tulis saat ini di dalam file.
                           </dd>
                         </div>
                       </dl>
@@ -1987,28 +1995,22 @@ export default function Stage6() {
                       <div className="space-y-1">
                         <p className="font-bold text-slate-100">Create File</p>
                         <ol className="list-decimal space-y-1.5 pl-6 text-slate-300">
+                          <li>Cari free space.</li>
+                          <li>Alokasikan file control block (inode).</li>
+                          <li>Tambah entry di direktori.</li>
+                        </ol>
+                      </div>
+
+                      <div className="space-y-1">
+                        <p className="font-bold text-slate-100">
+                          Open (sebelum menulis)
+                        </p>
+                        <ol className="list-decimal space-y-1.5 pl-6 text-slate-300">
+                          <li>Cari file di direktori.</li>
+                          <li>Periksa permission.</li>
                           <li>
-                            Periksa apakah nama berkas sudah ada di File Table.
-                          </li>
-                          <li>
-                            Jika belum ada, buat entri baru dengan:
-                            <ul className="mt-1 list-disc space-y-0.5 pl-5">
-                              <li>
-                                <code className="font-mono text-cyan-300">
-                                  size = 0
-                                </code>
-                              </li>
-                              <li>
-                                <code className="font-mono text-cyan-300">
-                                  cursor = 0
-                                </code>
-                              </li>
-                              <li>
-                                <code className="font-mono text-cyan-300">
-                                  blocks = []
-                                </code>
-                              </li>
-                            </ul>
+                            Beri file descriptor (fd). Direktori hanya dicari
+                            sekali di tahap ini.
                           </li>
                         </ol>
                       </div>
@@ -2016,71 +2018,44 @@ export default function Stage6() {
                       <div className="space-y-1">
                         <p className="font-bold text-slate-100">Write File</p>
                         <ol className="list-decimal space-y-1.5 pl-6 text-slate-300">
+                          <li>Ambil fd dari open-file table.</li>
+                          <li>Salin data dari memori ke disk.</li>
                           <li>
-                            Hitung posisi akhir tulis (
-                            <code className="font-mono text-cyan-300">
-                              end_pos
-                            </code>
-                            ).
-                          </li>
-                          <li>
-                            Hitung jumlah blok yang dibutuhkan (
-                            <code className="font-mono text-cyan-300">
-                              needed_blocks
-                            </code>
-                            ).
-                          </li>
-                          <li>
-                            Cek free bitmap:
-                            <ul className="mt-1 list-disc space-y-0.5 pl-5">
-                              <li>
-                                Jika blok kosong kurang, batalkan alokasi (
-                                <em>rollback</em>) dan kembalikan error ruang
-                                habis.
-                              </li>
-                              <li>
-                                Jika cukup, lanjut ke langkah berikutnya.
-                              </li>
-                            </ul>
-                          </li>
-                          <li>
-                            Salin data per blok (
-                            <code className="font-mono text-cyan-300">
-                              pos // B
-                            </code>
-                            ) dan offset (
-                            <code className="font-mono text-cyan-300">
-                              pos % B
-                            </code>
-                            ).
-                          </li>
-                          <li>
-                            Perbarui{" "}
+                            Geser file pointer, update{" "}
                             <code className="font-mono text-cyan-300">size</code>{" "}
                             dan{" "}
-                            <code className="font-mono text-cyan-300">
-                              cursor
-                            </code>
+                            <code className="font-mono text-cyan-300">mtime</code>
                             .
                           </li>
                         </ol>
+                        <p className="pt-1 text-sm italic text-slate-400">
+                          Direktori hanya dicari saat open, jadi write tidak
+                          perlu mencarinya lagi.
+                        </p>
                       </div>
                     </section>
 
-                    {/* 4. Rumus */}
+                    {/* 4. Padanan POSIX */}
                     <section className="space-y-2 rounded-lg border border-amber-400/50 bg-amber-950/30 p-4">
                       <div className="flex items-center gap-2">
                         <span className="flex h-6 w-6 items-center justify-center rounded-full bg-amber-400 font-mono text-xs font-bold text-black">
                           4
                         </span>
                         <h3 className="text-lg font-bold text-amber-300">
-                          Rumus
+                          Padanan POSIX
                         </h3>
                       </div>
                       <div className="space-y-1.5 rounded-md border border-amber-400/30 bg-black/40 px-4 py-3 font-mono text-sm text-cyan-200">
-                        <p>end_pos = cursor + data_len</p>
-                        <p>needed_blocks = ceil(end_pos / B)</p>
+                        <p>Create → open(O_CREAT), creat() | shell: touch</p>
+                        <p>Write → write() | shell: echo &gt;</p>
+                        <p>Append → open(O_APPEND) + write() | shell: echo &gt;&gt;</p>
                       </div>
+                      <pre className="whitespace-pre-wrap rounded-md border border-amber-400/30 bg-black/40 px-4 py-3 font-mono text-xs leading-relaxed text-slate-200">
+                        {`int fd = open("data.txt",
+              O_RDWR|O_CREAT, 0644);
+write(fd, "halo\\n", 5);
+// pointer = 5`}
+                      </pre>
                     </section>
 
                     {/* 5. Contoh Kasus */}
@@ -2100,15 +2075,23 @@ export default function Stage6() {
                             Diketahui
                           </span>
                           <p className="text-slate-300">
-                            Berkas{" "}
+                            Sebuah program membuat file{" "}
                             <code className="font-mono text-cyan-300">
-                              omni.dat
+                              data.txt
                             </code>{" "}
-                            dibuat, lalu ditulis <strong>130 byte</strong> dari{" "}
+                            lalu menulis{" "}
                             <code className="font-mono text-cyan-300">
-                              cursor = 0
+                              &quot;halo\n&quot;
+                            </code>{" "}
+                            (5 byte) dengan{" "}
+                            <code className="font-mono text-cyan-300">
+                              open(O_CREAT)
+                            </code>{" "}
+                            dan{" "}
+                            <code className="font-mono text-cyan-300">
+                              write()
                             </code>
-                            . Sistem punya 8 blok kosong.
+                            .
                           </p>
                         </div>
 
@@ -2117,35 +2100,35 @@ export default function Stage6() {
                             Create
                           </span>
                           <p className="text-slate-300">
+                            Sistem mencari free space, mengalokasikan inode,
+                            lalu menambah entry{" "}
                             <code className="font-mono text-cyan-300">
-                              size = 0
-                            </code>
-                            ,{" "}
-                            <code className="font-mono text-cyan-300">
-                              cursor = 0
-                            </code>
-                            .
+                              data.txt
+                            </code>{" "}
+                            di direktori.
                           </p>
                         </div>
 
                         <div className="grid grid-cols-[92px_1fr] items-start gap-3">
                           <span className="rounded bg-slate-800 px-2 py-1 text-center font-mono text-xs font-bold text-slate-200">
-                            Hitung
+                            Open
                           </span>
-                          <div className="space-y-1 font-mono text-sm text-cyan-300">
-                            <p>end_pos = 0 + 130 = 130</p>
-                            <p>needed_blocks = ceil(130 / 64) = ceil(2,03) = 3</p>
-                          </div>
+                          <p className="text-slate-300">
+                            File dicari di direktori satu kali, permission
+                            diperiksa, lalu proses menerima fd. File pointer
+                            awal ={" "}
+                            <code className="font-mono text-cyan-300">0</code>.
+                          </p>
                         </div>
 
                         <div className="grid grid-cols-[92px_1fr] items-start gap-3">
                           <span className="rounded bg-slate-800 px-2 py-1 text-center font-mono text-xs font-bold text-slate-200">
-                            Alokasi
+                            Write
                           </span>
                           <p className="text-slate-300">
-                            Blok kosong 8 ≥ 3, jadi alokasi berhasil. Byte 0–63
-                            masuk blok ke-1, byte 64–127 blok ke-2, byte 128–129
-                            blok ke-3.
+                            fd dipakai untuk mengambil entry di open-file table,
+                            lalu 5 byte disalin dari memori ke disk mulai dari
+                            file pointer.
                           </p>
                         </div>
 
@@ -2154,14 +2137,10 @@ export default function Stage6() {
                             Hasil
                           </span>
                           <p className="text-slate-300">
-                            <code className="font-mono text-cyan-300">
-                              size = 130
-                            </code>
-                            ,{" "}
-                            <code className="font-mono text-cyan-300">
-                              cursor = 130
-                            </code>
-                            , sisa blok bebas = 8 − 3 = 5.
+                            File pointer bergeser menjadi{" "}
+                            <code className="font-mono text-cyan-300">5</code>,
+                            serta size dan mtime diperbarui. Direktori tidak
+                            dicari lagi selama write.
                           </p>
                         </div>
                       </div>
@@ -2184,7 +2163,7 @@ export default function Stage6() {
                             : ""}
                         </span>
                         <span className="font-mono text-xs text-slate-400">
-                          B = 64 • 8 blok • omni.dat
+                          Pertemuan 10 • Operasi File
                         </span>
                       </div>
                       <div className="h-1.5 w-full overflow-hidden rounded bg-slate-800">
@@ -2419,10 +2398,10 @@ export default function Stage6() {
 
                 {mod2Step === "materi" ? (
                   <div className="space-y-4 font-serif leading-relaxed text-slate-200">
-                    {/* Setting dunia */}
+                    {/* Sumber materi */}
                     <div className="rounded-lg border border-cyan-400/40 bg-cyan-950/30 px-4 py-2.5 font-mono text-xs text-cyan-200">
-                      SETTING SISTEM BERKAS: B = 64 byte per blok • Total 8 blok
-                      • Berkas: <strong>omni.dat</strong>
+                      SUMBER MATERI: Pertemuan 10 • Manajemen Berkas •{" "}
+                      <strong>Operasi File &amp; Access Method</strong>
                     </div>
 
                     {/* 1. Pengertian */}
@@ -2436,14 +2415,13 @@ export default function Stage6() {
                         </h3>
                       </div>
                       <p className="text-slate-300">
-                        <strong className="text-slate-100">Read File</strong>{" "}
-                        membaca sejumlah byte data dari berkas mulai dari posisi
-                        cursor.{" "}
+                        <strong className="text-slate-100">Read</strong>{" "}
+                        membaca data mulai dari posisi file pointer.{" "}
                         <strong className="text-slate-100">
-                          Reposition File (seek)
+                          Reposition (seek)
                         </strong>{" "}
-                        memindahkan posisi cursor ke posisi baru tanpa mengubah
-                        isi data, ukuran berkas, maupun alokasi blok.
+                        memindahkan file pointer ke posisi lain di dalam file.
+                        Read dan write memakai file pointer yang sama.
                       </p>
                     </section>
 
@@ -2458,52 +2436,58 @@ export default function Stage6() {
                         </h3>
                       </div>
                       <dl className="space-y-2">
-                        <div className="grid grid-cols-[110px_1fr] gap-3">
+                        <div className="grid grid-cols-[140px_1fr] gap-3">
                           <dt className="font-mono text-sm font-bold text-cyan-300">
-                            cursor
+                            File pointer
                           </dt>
                           <dd className="text-slate-300">
-                            Posisi baca/tulis saat ini.
+                            Posisi baca/tulis saat ini, disimpan di per-process
+                            open-file table milik tiap proses.
                           </dd>
                         </div>
-                        <div className="grid grid-cols-[110px_1fr] gap-3">
+                        <div className="grid grid-cols-[140px_1fr] gap-3">
                           <dt className="font-mono text-sm font-bold text-cyan-300">
-                            size
+                            File descriptor
                           </dt>
                           <dd className="text-slate-300">
-                            Ukuran berkas dalam byte (batas akhir data / EOF).
+                            Nomor (fd) dari open() untuk menunjuk entry di
+                            open-file table.
                           </dd>
                         </div>
-                        <div className="grid grid-cols-[110px_1fr] gap-3">
+                        <div className="grid grid-cols-[140px_1fr] gap-3">
                           <dt className="font-mono text-sm font-bold text-cyan-300">
-                            length
+                            Buffer
                           </dt>
                           <dd className="text-slate-300">
-                            Jumlah byte yang diminta untuk dibaca.
+                            Area memori tujuan salinan data dari disk saat
+                            Read.
                           </dd>
                         </div>
-                        <div className="grid grid-cols-[110px_1fr] gap-3">
+                        <div className="grid grid-cols-[140px_1fr] gap-3">
                           <dt className="font-mono text-sm font-bold text-cyan-300">
-                            new_pos
+                            lseek()
                           </dt>
                           <dd className="text-slate-300">
-                            Posisi tujuan pada operasi seek.
+                            System call POSIX untuk operasi reposition.
                           </dd>
                         </div>
-                        <div className="grid grid-cols-[110px_1fr] gap-3">
+                        <div className="grid grid-cols-[140px_1fr] gap-3">
                           <dt className="font-mono text-sm font-bold text-cyan-300">
-                            bytes_read
+                            Sequential access
                           </dt>
                           <dd className="text-slate-300">
-                            Jumlah byte yang benar-benar terbaca.
+                            File dibaca berurutan dari awal sampai akhir
+                            (read next, write next, rewind).
                           </dd>
                         </div>
-                        <div className="grid grid-cols-[110px_1fr] gap-3">
+                        <div className="grid grid-cols-[140px_1fr] gap-3">
                           <dt className="font-mono text-sm font-bold text-cyan-300">
-                            Offset
+                            Direct access
                           </dt>
                           <dd className="text-slate-300">
-                            Posisi byte di dalam satu blok.
+                            File dipandang sebagai deretan block bernomor;
+                            block mana pun bisa langsung diakses (read n,
+                            write n).
                           </dd>
                         </div>
                       </dl>
@@ -2523,43 +2507,13 @@ export default function Stage6() {
                       <div className="space-y-1">
                         <p className="font-bold text-slate-100">Read File</p>
                         <ol className="list-decimal space-y-1.5 pl-6 text-slate-300">
-                          <li>
-                            Hitung byte yang bisa dibaca (
-                            <code className="font-mono text-cyan-300">
-                              bytes_read
-                            </code>
-                            ), dibatasi hingga akhir berkas.
-                          </li>
-                          <li>
-                            Petakan posisi byte ke nomor blok (
-                            <code className="font-mono text-cyan-300">
-                              pos // B
-                            </code>
-                            ) dan offset (
-                            <code className="font-mono text-cyan-300">
-                              pos % B
-                            </code>
-                            ).
-                          </li>
-                          <li>
-                            Salin data dari blok-blok tersebut sebanyak{" "}
-                            <code className="font-mono text-cyan-300">
-                              bytes_read
-                            </code>
-                            .
-                          </li>
-                          <li>
-                            Majukan{" "}
-                            <code className="font-mono text-cyan-300">
-                              cursor
-                            </code>{" "}
-                            sebanyak{" "}
-                            <code className="font-mono text-cyan-300">
-                              bytes_read
-                            </code>
-                            .
-                          </li>
+                          <li>Ambil fd dari open-file table.</li>
+                          <li>Salin data dari disk ke buffer.</li>
+                          <li>Geser file pointer.</li>
                         </ol>
+                        <p className="pt-1 text-sm italic text-slate-400">
+                          Read dan write memakai file pointer yang sama.
+                        </p>
                       </div>
 
                       <div className="space-y-1">
@@ -2567,52 +2521,38 @@ export default function Stage6() {
                           Reposition File (Seek)
                         </p>
                         <ol className="list-decimal space-y-1.5 pl-6 text-slate-300">
+                          <li>Ambil entry di open-file table.</li>
                           <li>
-                            Periksa apakah{" "}
+                            Set file pointer (
                             <code className="font-mono text-cyan-300">
-                              new_pos
-                            </code>{" "}
-                            berada dalam batas valid berkas.
+                              lseek
+                            </code>
+                            ).
                           </li>
-                          <li>
-                            Tentukan hasilnya:
-                            <ul className="mt-1 list-disc space-y-0.5 pl-5">
-                              <li>
-                                Jika tidak valid (negatif atau melebihi{" "}
-                                <code className="font-mono text-cyan-300">
-                                  size
-                                </code>
-                                ), tolak operasi dan kembalikan error.
-                              </li>
-                              <li>
-                                Jika valid, set{" "}
-                                <code className="font-mono text-cyan-300">
-                                  cursor = new_pos
-                                </code>
-                                . Isi data dan alokasi blok tidak berubah.
-                              </li>
-                            </ul>
-                          </li>
+                          <li>Selesai, tanpa I/O disk.</li>
                         </ol>
                       </div>
                     </section>
 
-                    {/* 4. Rumus */}
+                    {/* 4. Padanan POSIX */}
                     <section className="space-y-2 rounded-lg border border-amber-400/50 bg-amber-950/30 p-4">
                       <div className="flex items-center gap-2">
                         <span className="flex h-6 w-6 items-center justify-center rounded-full bg-amber-400 font-mono text-xs font-bold text-black">
                           4
                         </span>
                         <h3 className="text-lg font-bold text-amber-300">
-                          Rumus
+                          Padanan POSIX
                         </h3>
                       </div>
                       <div className="space-y-1.5 rounded-md border border-amber-400/30 bg-black/40 px-4 py-3 font-mono text-sm text-cyan-200">
-                        <p>syarat seek: 0 &lt;= new_pos &lt;= size</p>
-                        <p>bytes_read = min(length, size - cursor)</p>
-                        <p>nomor blok = pos // B</p>
-                        <p>offset = pos % B</p>
+                        <p>Read → read() | shell: cat</p>
+                        <p>Reposition → lseek() | shell: (tidak ada)</p>
                       </div>
+                      <pre className="whitespace-pre-wrap rounded-md border border-amber-400/30 bg-black/40 px-4 py-3 font-mono text-xs leading-relaxed text-slate-200">
+                        {`lseek(fd, 0, SEEK_SET);
+// pointer = 0
+read(fd, buf, 5);`}
+                      </pre>
                     </section>
 
                     {/* 5. Contoh Kasus */}
@@ -2632,20 +2572,30 @@ export default function Stage6() {
                             Diketahui
                           </span>
                           <p className="text-slate-300">
-                            Berkas{" "}
+                            File{" "}
                             <code className="font-mono text-cyan-300">
-                              omni.dat
+                              data.txt
                             </code>{" "}
-                            sudah ditulis 130 byte (
+                            sudah di-open dan baru ditulis{" "}
                             <code className="font-mono text-cyan-300">
-                              size = 130
-                            </code>
-                            ,{" "}
+                              &quot;halo\n&quot;
+                            </code>{" "}
+                            (5 byte), sehingga{" "}
                             <code className="font-mono text-cyan-300">
-                              cursor = 130
+                              file pointer = 5
                             </code>
-                            ). Lalu dilakukan <strong>seek(0)</strong>,
-                            kemudian <strong>Read 64 byte</strong>.
+                            . Program ingin membaca isinya dari awal.
+                          </p>
+                        </div>
+
+                        <div className="grid grid-cols-[92px_1fr] items-start gap-3">
+                          <span className="rounded bg-slate-800 px-2 py-1 text-center font-mono text-xs font-bold text-slate-200">
+                            Masalah
+                          </span>
+                          <p className="text-slate-300">
+                            Read dan write memakai file pointer yang sama,
+                            sehingga read langsung akan dimulai dari posisi 5
+                            (akhir data yang baru ditulis).
                           </p>
                         </div>
 
@@ -2655,39 +2605,26 @@ export default function Stage6() {
                           </span>
                           <p className="text-slate-300">
                             <code className="font-mono text-cyan-300">
-                              new_pos = 0
-                            </code>
-                            , valid karena 0 ≤ 0 ≤ 130, maka{" "}
+                              lseek(fd, 0, SEEK_SET)
+                            </code>{" "}
+                            mengambil entry di open-file table dan mengatur{" "}
                             <code className="font-mono text-cyan-300">
-                              cursor = 0
+                              file pointer = 0
                             </code>
-                            .
+                            . Tidak ada I/O disk.
                           </p>
                         </div>
 
                         <div className="grid grid-cols-[92px_1fr] items-start gap-3">
                           <span className="rounded bg-slate-800 px-2 py-1 text-center font-mono text-xs font-bold text-slate-200">
-                            Hitung
-                          </span>
-                          <div className="space-y-1 font-mono text-sm text-cyan-300">
-                            <p>bytes_read = min(64, 130 − 0) = 64</p>
-                          </div>
-                        </div>
-
-                        <div className="grid grid-cols-[92px_1fr] items-start gap-3">
-                          <span className="rounded bg-slate-800 px-2 py-1 text-center font-mono text-xs font-bold text-slate-200">
-                            Posisi
+                            Read
                           </span>
                           <p className="text-slate-300">
-                            Posisi awal baca: blok ={" "}
                             <code className="font-mono text-cyan-300">
-                              0 // 64 = 0
+                              read(fd, buf, 5)
                             </code>{" "}
-                            (blok ke-1), offset ={" "}
-                            <code className="font-mono text-cyan-300">
-                              0 % 64 = 0
-                            </code>
-                            .
+                            mengambil fd dari open-file table lalu menyalin
+                            data dari disk ke buffer.
                           </p>
                         </div>
 
@@ -2696,35 +2633,13 @@ export default function Stage6() {
                             Hasil
                           </span>
                           <p className="text-slate-300">
-                            Byte 0–63 terbaca dari blok ke-1, lalu{" "}
+                            Buffer berisi{" "}
                             <code className="font-mono text-cyan-300">
-                              cursor = 0 + 64 = 64
-                            </code>
-                            .
+                              &quot;halo\n&quot;
+                            </code>{" "}
+                            dan file pointer bergeser kembali menjadi{" "}
+                            <code className="font-mono text-cyan-300">5</code>.
                           </p>
-                        </div>
-
-                        <div className="grid grid-cols-[92px_1fr] items-start gap-3">
-                          <span className="rounded bg-slate-800 px-2 py-1 text-center font-mono text-xs font-bold text-slate-200">
-                            Lanjutan
-                          </span>
-                          <div className="space-y-1.5 text-slate-300">
-                            <p>
-                              Jika kemudian Read 80 byte lagi:{" "}
-                              <code className="font-mono text-cyan-300">
-                                bytes_read = min(80, 130 − 64) = 66
-                              </code>
-                              , sehingga{" "}
-                              <code className="font-mono text-cyan-300">
-                                cursor = 130
-                              </code>{" "}
-                              (akhir berkas).
-                            </p>
-                            <p>
-                              Jika seek(−5) diminta: ditolak karena negatif,
-                              cursor tetap.
-                            </p>
-                          </div>
                         </div>
                       </div>
                     </section>
@@ -2746,7 +2661,7 @@ export default function Stage6() {
                             : ""}
                         </span>
                         <span className="font-mono text-xs text-slate-400">
-                          B = 64 • 8 blok • omni.dat
+                          Pertemuan 10 • Operasi File
                         </span>
                       </div>
                       <div className="h-1.5 w-full overflow-hidden rounded bg-slate-800">
