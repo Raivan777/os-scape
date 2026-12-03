@@ -269,137 +269,192 @@ export default function Stage6() {
   const MOD3_QUIZ = [
     {
       question:
-        "1. Pada Truncate File dengan new_size lebih kecil dari size, apa yang dilakukan sistem berkas?",
+        "1. Sebuah program ingin mengosongkan isi file log, tetapi atribut file (owner, permission) harus tetap dipertahankan. Operasi mana yang tepat menurut materi?",
       options: [
-        "Seluruh blok dibebaskan lalu entri berkas dihapus dari File Table",
-        "Isi berkas dipindahkan ke blok baru sebesar new_size, sedangkan blok lama tetap dimiliki berkas",
-        "Blok di luar batas new_size dilepas ke free bitmap, daftar blocks dipangkas, dan cursor disesuaikan agar tidak melebihi new_size",
+        "Delete File, karena Delete hanya melepas block data dan atribut file tetap dipertahankan",
+        "Delete lalu Create, karena lebih hemat daripada Truncate",
+        "Truncate File, karena size diset 0 dan block data dilepas, sedangkan atribut lain tetap sehingga tidak perlu dibuat ulang",
       ],
       correctIndex: 2,
       explanation:
-        "Truncate hanya memotong berkas ke ukuran baru. Blok yang berada di luar batas new_size dikembalikan ke free bitmap, daftar blocks dipangkas, dan cursor disesuaikan (cursor_baru = min(cursor, new_size)). Berkas tetap ada di File Table. Menghapus entri berkas adalah tugas Delete File.",
+        "Truncate mengosongkan isi file (size = 0, block data dilepas) tanpa mengubah atributnya, dan file tetap ada. Karena atribut tidak perlu dibuat ulang, Truncate lebih hemat daripada Delete lalu Create. Delete justru menghapus directory entry dan membebaskan block data serta inode.",
     },
     {
       question:
-        "2. Setelah Delete File untuk omni.dat berhasil dijalankan, bagaimana kondisinya?",
+        "2. Manakah urutan langkah Delete File yang benar menurut materi?",
       options: [
-        "Seluruh blok milik berkas dibebaskan ke free bitmap, size = 0, cursor = 0, blocks dikosongkan, dan entri dihapus dari File Table",
-        "Entri dihapus dari File Table, tetapi blok-blok miliknya tetap ditandai terpakai di free bitmap",
-        "Isi blok ditimpa dengan nol, tetapi entri tetap ada di File Table dengan size lama",
+        "Cari entry di direktori, hapus directory entry, lalu bebaskan block data & inode",
+        "Cari entry file, set size = 0 dan lepas block data, lalu biarkan atribut lain tetap",
+        "Ambil fd dari open-file table, salin data dari memori ke disk, lalu geser file pointer",
       ],
       correctIndex: 0,
       explanation:
-        "Delete File membebaskan semua blok milik berkas ke free bitmap, mengosongkan blocks, mengatur size = 0 dan cursor = 0, lalu menghapus entri dari File Table. Jika blok tidak dibebaskan, ruang penyimpanan akan bocor (tidak bisa dipakai lagi).",
+        "Delete mencari entry di direktori, menghapus directory entry, lalu membebaskan block data dan inode. Pilihan kedua adalah alur Truncate, sedangkan pilihan ketiga adalah alur Write.",
     },
     {
       question:
-        "3. Berkas omni.dat berukuran size = 200 byte, cursor = 200, memakai 4 blok (B = 64, sisa blok bebas = 4). Dilakukan Truncate ke new_size = 128. Bagaimana kondisinya setelahnya?",
+        "3. Di Linux, sebuah file dihapus dengan unlink(), tetapi file tersebut masih punya hard link lain (link count = 2). Apa yang terjadi?",
       options: [
-        "Tersisa 3 blok, 1 blok dilepas, sisa blok bebas = 5, cursor = 128",
-        "Tersisa 2 blok, 2 blok dilepas, sisa blok bebas = 6, cursor = 128",
-        "Tersisa 2 blok, 2 blok dilepas, sisa blok bebas = 6, cursor tetap 200",
+        "Block data langsung dibebaskan karena satu directory entry sudah dihapus",
+        "Satu directory entry dihapus, tetapi data belum dibebaskan karena masih ada link lain yang menunjuk ke inode yang sama",
+        "Semua hard link ikut terhapus dan inode langsung dibebaskan",
       ],
       correctIndex: 1,
       explanation:
-        "blok_lama = ceil(200 / 64) = 4. blok_baru = ceil(128 / 64) = 2. blok_dilepas = 4 - 2 = 2, sehingga sisa blok bebas = 4 + 2 = 6. Cursor disesuaikan: cursor_baru = min(200, 128) = 128, karena cursor tidak boleh melebihi new_size.",
+        "Di Linux (unlink), data baru dibebaskan saat link count = 0 dan file tidak sedang dibuka. Selama masih ada link lain (atau ada proses yang membuka file), block data dan inode tetap dipertahankan.",
     },
   ];
 
   // ==========================================
-  // TAHAP 5: DATA MINI-GAME PEMULIHAN omni.dat
+  // TAHAP 5: DATA MINI-GAME PEMULIHAN data.txt
   // ==========================================
 
   // Urutan di array sengaja diacak; urutan benar ditentukan oleh `seq`.
   const MG_OPS = [
-    { id: "seek", seq: 3, text: "Seek ke posisi 30" },
+    { id: "seek", seq: 3, text: "Reposition: lseek ke posisi 0" },
     { id: "delete", seq: 6, text: "Delete File" },
-    { id: "write", seq: 2, text: "Write File (90 byte)" },
-    { id: "truncate", seq: 5, text: "Truncate ke 64 byte" },
+    { id: "write", seq: 2, text: 'Write File ("halo\\n", 5 byte)' },
+    { id: "truncate", seq: 5, text: "Truncate File" },
     { id: "create", seq: 1, text: "Create File" },
-    { id: "read", seq: 4, text: "Read File (40 byte)" },
+    { id: "read", seq: 4, text: "Read File (5 byte)" },
   ];
 
   // Penjelasan singkat bila operasi pada posisi ke-N salah
   const MG_ORDER_HINTS = [
-    "Create harus pertama: berkas belum terdaftar di File Table, sehingga Write/Seek/Read sebelum Create akan ditolak.",
-    "Setelah Create, berkas harus diisi dulu (Write) agar ada data untuk di-seek, dibaca, atau dipotong.",
-    "Seek ke posisi 30 hanya valid jika 0 <= new_pos <= size. Sebelum Write, size masih 0 sehingga seek ditolak. Lakukan Seek setelah Write dan sebelum Read.",
-    "Read dilakukan setelah Seek, supaya pembacaan dimulai dari cursor yang sudah dipindahkan.",
-    "Truncate memotong berkas yang masih ada dan dilakukan sebelum Delete.",
-    "Delete adalah langkah terakhir: setelah entri dihapus dari File Table, tidak ada operasi lain yang bisa dilakukan pada berkas.",
+    "Create harus pertama: sebelum ada entry di direktori dan inode, file belum bisa di-write, di-seek, atau di-read.",
+    "Setelah Create, file masih kosong. Lakukan Write dulu supaya ada data yang bisa di-seek dan dibaca.",
+    "Setelah Write, file pointer berada di posisi 5 (akhir data). Reposition (lseek ke 0) harus dilakukan sebelum Read agar pembacaan dimulai dari awal.",
+    "Read dilakukan setelah Reposition dan sebelum Truncate. Begitu Truncate dijalankan, size = 0 sehingga tidak ada lagi data yang bisa dibaca.",
+    "Truncate mengosongkan file yang masih ada, jadi harus dilakukan sebelum Delete.",
+    "Delete adalah langkah terakhir: setelah directory entry dihapus, tidak ada operasi lain yang bisa dilakukan pada file.",
   ];
 
   const MG_INITIAL = {
+    entry: "belum ada",
     size: 0,
-    cursor: 0,
-    used: [] as number[],
-    exists: false,
+    pointer: 0,
+    block: "belum ada",
+    hasData: false,
   };
 
   const MG_STEPS = [
     {
       title: "Langkah 1 — Create File",
       prompt:
-        "Berkas omni.dat belum terdaftar. Setelah Create File berhasil, berapa blok yang sudah dialokasikan?",
-      options: ["1 blok", "0 blok", "2 blok"],
+        "File data.txt dibuat dengan open(O_CREAT). Setelah Create berhasil, bagaimana kondisinya?",
+      options: [
+        "Entry data.txt baru muncul di direktori setelah data pertama ditulis",
+        "Entry data.txt sudah ada di direktori, size = 0, file pointer = 0",
+        "size = 5 dan file pointer = 5",
+      ],
       correctIndex: 1,
       explanation:
-        "Create hanya mendaftarkan entri baru di File Table: size = 0, cursor = 0, blocks = []. Blok baru dialokasikan saat Write.",
-      after: { size: 0, cursor: 0, used: [] as number[], exists: true },
+        "Create mencari free space, mengalokasikan inode, lalu menambah entry di direktori. File masih kosong (size = 0) dan file pointer awal = 0. Data baru masuk saat Write.",
+      after: {
+        entry: "ada",
+        size: 0,
+        pointer: 0,
+        block: "belum ada",
+        hasData: false,
+      },
     },
     {
-      title: "Langkah 2 — Write File (90 byte)",
+      title: "Langkah 2 — Write File",
       prompt:
-        "Write 90 byte dari cursor = 0 (B = 64). Berapa needed_blocks?",
-      options: ["1 blok", "3 blok", "2 blok"],
+        'write(fd, "halo\\n", 5) dijalankan dari file pointer = 0. Setelah selesai, berapa file pointer dan size?',
+      options: [
+        "file pointer = 0, size = 0",
+        "file pointer = 5, size = 0",
+        "file pointer = 5, size = 5",
+      ],
       correctIndex: 2,
       explanation:
-        "end_pos = 0 + 90 = 90. needed_blocks = ceil(90 / 64) = ceil(1,41) = 2. Hasil: size = 90, cursor = 90, sisa blok bebas = 8 - 2 = 6.",
-      after: { size: 90, cursor: 90, used: [0, 1], exists: true },
+        "Write mengambil fd dari open-file table, menyalin 5 byte dari memori ke disk mulai dari file pointer, lalu menggeser file pointer (0 menjadi 5) serta memperbarui size dan mtime.",
+      after: {
+        entry: "ada",
+        size: 5,
+        pointer: 5,
+        block: "terpakai",
+        hasData: true,
+      },
     },
     {
-      title: "Langkah 3 — Seek ke posisi 30",
+      title: "Langkah 3 — Reposition (lseek)",
       prompt:
-        "Berkas size = 90, cursor = 90. Dilakukan seek(30). Berapa cursor setelahnya?",
-      options: ["90 (tidak berubah)", "30", "0"],
-      correctIndex: 1,
-      explanation:
-        "Seek valid karena 0 <= 30 <= 90, sehingga cursor = 30. Hanya cursor yang berubah; size, isi data, dan alokasi blok tetap.",
-      after: { size: 90, cursor: 30, used: [0, 1], exists: true },
-    },
-    {
-      title: "Langkah 4 — Read File (40 byte)",
-      prompt:
-        "Read 40 byte dari cursor = 30. Berapa cursor setelah membaca?",
-      options: ["40", "90", "70"],
-      correctIndex: 2,
-      explanation:
-        "bytes_read = min(40, 90 - 30) = 40. Pembacaan dimulai di blok 30 // 64 = 0 dengan offset 30 % 64 = 30. Cursor maju sebanyak bytes_read: 30 + 40 = 70.",
-      after: { size: 90, cursor: 70, used: [0, 1], exists: true },
-    },
-    {
-      title: "Langkah 5 — Truncate ke 64 byte",
-      prompt:
-        "Truncate omni.dat (size = 90, cursor = 70) ke new_size = 64. Berapa sisa blok bebas setelahnya?",
-      options: ["7 blok", "6 blok", "8 blok"],
+        "File pointer sekarang = 5. Setelah lseek(fd, 0, SEEK_SET), apa yang terjadi?",
+      options: [
+        "File pointer = 0, tanpa I/O disk",
+        "File pointer = 0, data disalin dari disk ke buffer",
+        "File pointer tetap 5, size menjadi 0",
+      ],
       correctIndex: 0,
       explanation:
-        "blok_lama = ceil(90 / 64) = 2, blok_baru = ceil(64 / 64) = 1, blok_dilepas = 2 - 1 = 1, sehingga sisa blok bebas = 6 + 1 = 7. Cursor disesuaikan: min(70, 64) = 64.",
-      after: { size: 64, cursor: 64, used: [0], exists: true },
+        "Reposition mengambil entry di open-file table lalu mengatur file pointer (lseek). Prosesnya selesai tanpa I/O disk, dan isi file tidak berubah.",
+      after: {
+        entry: "ada",
+        size: 5,
+        pointer: 0,
+        block: "terpakai",
+        hasData: true,
+      },
+    },
+    {
+      title: "Langkah 4 — Read File",
+      prompt: "read(fd, buf, 5) dijalankan dari file pointer = 0. Apa hasilnya?",
+      options: [
+        "Buffer kosong karena read selalu dimulai dari akhir file",
+        'Buffer berisi "halo\\n" dan file pointer = 5',
+        'Buffer berisi "halo\\n" dan file pointer tetap 0',
+      ],
+      correctIndex: 1,
+      explanation:
+        "Read mengambil fd dari open-file table, menyalin data dari disk ke buffer mulai dari file pointer, lalu menggeser file pointer. Karena 5 byte terbaca, file pointer maju dari 0 menjadi 5.",
+      after: {
+        entry: "ada",
+        size: 5,
+        pointer: 5,
+        block: "terpakai",
+        hasData: true,
+      },
+    },
+    {
+      title: "Langkah 5 — Truncate File",
+      prompt: "Truncate data.txt dijalankan. Bagaimana kondisinya setelah itu?",
+      options: [
+        "size = 0 dan directory entry dihapus",
+        "size tetap 5, hanya file pointer yang kembali ke 0",
+        "size = 0, block data dilepas, atribut lain tetap, dan entry masih ada di direktori",
+      ],
+      correctIndex: 2,
+      explanation:
+        "Truncate mencari entry file, mengatur size = 0 dan melepas block data, sedangkan atribut lain tetap. File masih terdaftar di direktori. Menghapus directory entry adalah tugas Delete. File pointer tidak ikut diubah oleh Truncate.",
+      after: {
+        entry: "ada",
+        size: 0,
+        pointer: 5,
+        block: "dilepas",
+        hasData: false,
+      },
     },
     {
       title: "Langkah 6 — Delete File",
       prompt:
-        "Delete File omni.dat dijalankan. Bagaimana kondisi akhirnya?",
+        "Delete data.txt dijalankan (unlink). Link count = 1 dan tidak ada proses lain yang membukanya. Bagaimana kondisi akhirnya?",
       options: [
-        "7 blok bebas; entri tetap ada di File Table",
-        "8 blok bebas; entri dihapus dari File Table",
-        "8 blok bebas; entri tetap ada dengan size = 64",
+        "Directory entry dihapus, lalu block data & inode dibebaskan",
+        "Hanya directory entry yang dihapus, block data tetap terpakai",
+        "size = 0 tetapi directory entry tetap ada",
       ],
-      correctIndex: 1,
+      correctIndex: 0,
       explanation:
-        "Delete membebaskan semua blok milik berkas (1 blok tersisa kembali ke free bitmap, total bebas = 8), mengatur size = 0 dan cursor = 0, lalu menghapus entri dari File Table.",
-      after: { size: 0, cursor: 0, used: [] as number[], exists: false },
+        "Delete mencari entry di direktori, menghapus directory entry, lalu membebaskan block data & inode. Karena link count = 1 dan file tidak sedang dibuka, data benar-benar dibebaskan.",
+      after: {
+        entry: "dihapus",
+        size: 0,
+        pointer: 0,
+        block: "dilepas",
+        hasData: false,
+      },
     },
   ];
 
@@ -812,7 +867,7 @@ export default function Stage6() {
     setLaserKeyOpen(true);
     setMinigamePassedNotice(true);
     setMinigameFeedback(
-      "Berkas omni.dat berhasil dipulihkan! Laser ruang kunci kini NONAKTIF."
+      "Berkas data.txt berhasil dipulihkan! Laser ruang kunci kini NONAKTIF."
     );
     setStatusMessage(
       "Mini-game selesai & laser kunci nonaktif! Ambil Kunci (🔑) di kiri atas lalu menuju EXIT."
@@ -2896,10 +2951,10 @@ read(fd, buf, 5);`}
 
                 {mod3Step === "materi" ? (
                   <div className="space-y-4 font-serif leading-relaxed text-slate-200">
-                    {/* Setting dunia */}
+                    {/* Sumber materi */}
                     <div className="rounded-lg border border-cyan-400/40 bg-cyan-950/30 px-4 py-2.5 font-mono text-xs text-cyan-200">
-                      SETTING SISTEM BERKAS: B = 64 byte per blok • Total 8 blok
-                      • Berkas: <strong>omni.dat</strong>
+                      SUMBER MATERI: Pertemuan 10 • Manajemen Berkas •{" "}
+                      <strong>Operasi File (Delete &amp; Truncate)</strong>
                     </div>
 
                     {/* 1. Pengertian */}
@@ -2913,13 +2968,12 @@ read(fd, buf, 5);`}
                         </h3>
                       </div>
                       <p className="text-slate-300">
-                        <strong className="text-slate-100">Truncate File</strong>{" "}
-                        memotong berkas ke ukuran baru yang lebih kecil dan
-                        melepas blok yang tidak lagi dibutuhkan, sementara
-                        berkas tetap ada.{" "}
-                        <strong className="text-slate-100">Delete File</strong>{" "}
-                        menghapus berkas seluruhnya beserta semua blok
-                        miliknya.
+                        <strong className="text-slate-100">Delete</strong>{" "}
+                        menghapus directory entry dan membebaskan space milik
+                        file.{" "}
+                        <strong className="text-slate-100">Truncate</strong>{" "}
+                        mengosongkan isi file tanpa mengubah atributnya, jadi
+                        file tetap ada. Keduanya dijalankan lewat system call.
                       </p>
                     </section>
 
@@ -2934,52 +2988,58 @@ read(fd, buf, 5);`}
                         </h3>
                       </div>
                       <dl className="space-y-2">
-                        <div className="grid grid-cols-[120px_1fr] gap-3">
+                        <div className="grid grid-cols-[140px_1fr] gap-3">
                           <dt className="font-mono text-sm font-bold text-cyan-300">
-                            new_size
+                            Directory entry
                           </dt>
                           <dd className="text-slate-300">
-                            Ukuran berkas yang diinginkan setelah dipotong.
+                            Menghubungkan nama file dengan atribut dan
+                            lokasinya. Di ext4, isinya nama + nomor inode.
                           </dd>
                         </div>
-                        <div className="grid grid-cols-[120px_1fr] gap-3">
+                        <div className="grid grid-cols-[140px_1fr] gap-3">
                           <dt className="font-mono text-sm font-bold text-cyan-300">
-                            blok_lama
+                            Inode
                           </dt>
                           <dd className="text-slate-300">
-                            Jumlah blok yang dipakai sebelum truncate.
+                            File control block: menyimpan atribut file dan
+                            pointer ke block data.
                           </dd>
                         </div>
-                        <div className="grid grid-cols-[120px_1fr] gap-3">
+                        <div className="grid grid-cols-[140px_1fr] gap-3">
                           <dt className="font-mono text-sm font-bold text-cyan-300">
-                            blok_baru
+                            Block data
                           </dt>
                           <dd className="text-slate-300">
-                            Jumlah blok yang tersisa setelah truncate.
+                            Tempat isi file disimpan di disk. Dilepas saat
+                            Truncate maupun Delete.
                           </dd>
                         </div>
-                        <div className="grid grid-cols-[120px_1fr] gap-3">
+                        <div className="grid grid-cols-[140px_1fr] gap-3">
                           <dt className="font-mono text-sm font-bold text-cyan-300">
-                            blok_dilepas
+                            Link count
                           </dt>
                           <dd className="text-slate-300">
-                            Jumlah blok yang dikembalikan ke free bitmap.
+                            Jumlah directory entry (hard link) yang menunjuk ke
+                            inode yang sama. Data baru terhapus setelah link
+                            count menjadi 0.
                           </dd>
                         </div>
-                        <div className="grid grid-cols-[120px_1fr] gap-3">
+                        <div className="grid grid-cols-[140px_1fr] gap-3">
                           <dt className="font-mono text-sm font-bold text-cyan-300">
-                            Free bitmap
+                            unlink()
                           </dt>
                           <dd className="text-slate-300">
-                            Penanda blok mana yang masih kosong.
+                            System call POSIX untuk operasi Delete.
                           </dd>
                         </div>
-                        <div className="grid grid-cols-[120px_1fr] gap-3">
+                        <div className="grid grid-cols-[140px_1fr] gap-3">
                           <dt className="font-mono text-sm font-bold text-cyan-300">
-                            File Table
+                            truncate()
                           </dt>
                           <dd className="text-slate-300">
-                            Daftar entri semua berkas.
+                            System call POSIX untuk operasi Truncate (juga
+                            ftruncate()).
                           </dd>
                         </div>
                       </dl>
@@ -2997,108 +3057,61 @@ read(fd, buf, 5);`}
                       </div>
 
                       <div className="space-y-1">
-                        <p className="font-bold text-slate-100">Truncate File</p>
+                        <p className="font-bold text-slate-100">Delete File</p>
                         <ol className="list-decimal space-y-1.5 pl-6 text-slate-300">
-                          <li>
-                            Periksa{" "}
-                            <code className="font-mono text-cyan-300">
-                              new_size
-                            </code>
-                            :
-                            <ul className="mt-1 list-disc space-y-0.5 pl-5">
-                              <li>
-                                Jika{" "}
-                                <code className="font-mono text-cyan-300">
-                                  new_size &lt; size
-                                </code>
-                                , berkas perlu dipotong.
-                              </li>
-                            </ul>
-                          </li>
-                          <li>
-                            Hitung{" "}
-                            <code className="font-mono text-cyan-300">
-                              blok_baru
-                            </code>{" "}
-                            dan{" "}
-                            <code className="font-mono text-cyan-300">
-                              blok_dilepas
-                            </code>
-                            .
-                          </li>
-                          <li>
-                            Lepaskan blok berlebih ke free bitmap dan pangkas
-                            daftar{" "}
-                            <code className="font-mono text-cyan-300">
-                              blocks
-                            </code>
-                            .
-                          </li>
-                          <li>
-                            Perbarui{" "}
-                            <code className="font-mono text-cyan-300">
-                              size = new_size
-                            </code>{" "}
-                            dan sesuaikan{" "}
-                            <code className="font-mono text-cyan-300">
-                              cursor
-                            </code>{" "}
-                            agar tidak melebihi{" "}
-                            <code className="font-mono text-cyan-300">
-                              new_size
-                            </code>
-                            .
-                          </li>
+                          <li>Cari entry di direktori.</li>
+                          <li>Hapus directory entry.</li>
+                          <li>Bebaskan block data &amp; inode.</li>
                         </ol>
+                        <p className="pt-1 text-sm italic text-slate-400">
+                          Di Linux (unlink), data baru dibebaskan saat link
+                          count = 0 dan file tidak sedang dibuka.
+                        </p>
                       </div>
 
                       <div className="space-y-1">
-                        <p className="font-bold text-slate-100">Delete File</p>
+                        <p className="font-bold text-slate-100">Truncate File</p>
                         <ol className="list-decimal space-y-1.5 pl-6 text-slate-300">
+                          <li>Cari entry file.</li>
                           <li>
-                            Cari entri berkas di File Table:
-                            <ul className="mt-1 list-disc space-y-0.5 pl-5">
-                              <li>Jika tidak ada, kembalikan error.</li>
-                              <li>Jika ada, lanjut ke langkah berikutnya.</li>
-                            </ul>
-                          </li>
-                          <li>Bebaskan seluruh blok miliknya ke free bitmap.</li>
-                          <li>
-                            Kosongkan{" "}
-                            <code className="font-mono text-cyan-300">
-                              blocks
-                            </code>
-                            , atur{" "}
+                            Set{" "}
                             <code className="font-mono text-cyan-300">
                               size = 0
-                            </code>{" "}
-                            dan{" "}
-                            <code className="font-mono text-cyan-300">
-                              cursor = 0
                             </code>
-                            .
+                            , lepas block data.
                           </li>
-                          <li>Hapus entri berkas dari File Table.</li>
+                          <li>Atribut lain tetap.</li>
                         </ol>
+                        <p className="pt-1 text-sm italic text-slate-400">
+                          Truncate lebih hemat daripada delete lalu create,
+                          karena atribut file tidak perlu dibuat ulang.
+                        </p>
                       </div>
                     </section>
 
-                    {/* 4. Rumus */}
+                    {/* 4. Padanan POSIX */}
                     <section className="space-y-2 rounded-lg border border-amber-400/50 bg-amber-950/30 p-4">
                       <div className="flex items-center gap-2">
                         <span className="flex h-6 w-6 items-center justify-center rounded-full bg-amber-400 font-mono text-xs font-bold text-black">
                           4
                         </span>
                         <h3 className="text-lg font-bold text-amber-300">
-                          Rumus
+                          Padanan POSIX
                         </h3>
                       </div>
                       <div className="space-y-1.5 rounded-md border border-amber-400/30 bg-black/40 px-4 py-3 font-mono text-sm text-cyan-200">
-                        <p>blok_lama = ceil(size / B)</p>
-                        <p>blok_baru = ceil(new_size / B)</p>
-                        <p>blok_dilepas = blok_lama - blok_baru</p>
-                        <p>cursor_baru = min(cursor, new_size)</p>
+                        <p>Delete → unlink() | shell: rm</p>
+                        <p>
+                          Truncate → truncate(), ftruncate() | shell: truncate
+                          -s 0
+                        </p>
                       </div>
+                      <pre className="whitespace-pre-wrap rounded-md border border-amber-400/30 bg-black/40 px-4 py-3 font-mono text-xs leading-relaxed text-slate-200">
+                        {`truncate("data.txt", 0);
+// size = 0, atribut tetap
+unlink("data.txt");
+// directory entry dihapus`}
+                      </pre>
                     </section>
 
                     {/* 5. Contoh Kasus */}
@@ -3118,33 +3131,19 @@ read(fd, buf, 5);`}
                             Diketahui
                           </span>
                           <p className="text-slate-300">
-                            Berkas{" "}
+                            File{" "}
                             <code className="font-mono text-cyan-300">
-                              omni.dat
+                              data.txt
                             </code>{" "}
-                            sudah ditulis 130 byte (
+                            berisi{" "}
                             <code className="font-mono text-cyan-300">
-                              size = 130
-                            </code>
-                            ,{" "}
-                            <code className="font-mono text-cyan-300">
-                              cursor = 130
-                            </code>
-                            ), memakai 3 blok, sisa blok bebas = 5. Lalu
-                            dilakukan <strong>Truncate ke 64 byte</strong>,
-                            kemudian <strong>Delete File</strong>.
+                              &quot;halo\n&quot;
+                            </code>{" "}
+                            (5 byte), link count = 1, dan tidak sedang dibuka
+                            proses lain. Lalu dilakukan{" "}
+                            <strong>Truncate</strong>, kemudian{" "}
+                            <strong>Delete</strong>.
                           </p>
-                        </div>
-
-                        <div className="grid grid-cols-[92px_1fr] items-start gap-3">
-                          <span className="rounded bg-slate-800 px-2 py-1 text-center font-mono text-xs font-bold text-slate-200">
-                            Hitung
-                          </span>
-                          <div className="space-y-1 font-mono text-sm text-cyan-300">
-                            <p>blok_lama = ceil(130 / 64) = 3</p>
-                            <p>blok_baru = ceil(64 / 64) = 1</p>
-                            <p>blok_dilepas = 3 − 1 = 2</p>
-                          </div>
                         </div>
 
                         <div className="grid grid-cols-[92px_1fr] items-start gap-3">
@@ -3152,44 +3151,50 @@ read(fd, buf, 5);`}
                             Truncate
                           </span>
                           <p className="text-slate-300">
-                            2 blok dilepas, sehingga sisa blok bebas = 5 + 2 = 7.
+                            Sistem mencari entry file, mengatur{" "}
+                            <code className="font-mono text-cyan-300">
+                              size = 0
+                            </code>{" "}
+                            dan melepas block data. Atribut lain (nama, owner,
+                            permission) tetap, dan file masih terdaftar di
+                            direktori.
                           </p>
                         </div>
 
                         <div className="grid grid-cols-[92px_1fr] items-start gap-3">
                           <span className="rounded bg-slate-800 px-2 py-1 text-center font-mono text-xs font-bold text-slate-200">
-                            Cursor
+                            Delete
                           </span>
                           <p className="text-slate-300">
-                            <code className="font-mono text-cyan-300">
-                              cursor_baru = min(130, 64) = 64
-                            </code>
-                            , dan{" "}
-                            <code className="font-mono text-cyan-300">
-                              size = 64
-                            </code>
-                            .
+                            Sistem mencari entry di direktori, menghapus
+                            directory entry, lalu membebaskan block data &amp;
+                            inode.
+                          </p>
+                        </div>
+
+                        <div className="grid grid-cols-[92px_1fr] items-start gap-3">
+                          <span className="rounded bg-slate-800 px-2 py-1 text-center font-mono text-xs font-bold text-slate-200">
+                            Catatan
+                          </span>
+                          <p className="text-slate-300">
+                            Jika file masih punya hard link lain (link count
+                            &gt; 0) atau sedang dibuka proses lain, data belum
+                            dibebaskan. Data baru dibebaskan saat link count = 0
+                            dan file tidak sedang dibuka.
                           </p>
                         </div>
 
                         <div className="grid grid-cols-[92px_1fr] items-start gap-3">
                           <span className="rounded bg-white px-2 py-1 text-center font-mono text-xs font-bold text-black">
-                            Delete
+                            Hasil
                           </span>
                           <p className="text-slate-300">
-                            1 blok tersisa dibebaskan (bebas = 7 + 1 = 8),{" "}
+                            Setelah Truncate, file kosong tetapi masih ada.
+                            Setelah Delete,{" "}
                             <code className="font-mono text-cyan-300">
-                              size = 0
-                            </code>
-                            ,{" "}
-                            <code className="font-mono text-cyan-300">
-                              cursor = 0
-                            </code>
-                            , dan entri{" "}
-                            <code className="font-mono text-cyan-300">
-                              omni.dat
+                              data.txt
                             </code>{" "}
-                            dihapus dari File Table.
+                            tidak lagi terdaftar di direktori.
                           </p>
                         </div>
                       </div>
@@ -3212,7 +3217,7 @@ read(fd, buf, 5);`}
                             : ""}
                         </span>
                         <span className="font-mono text-xs text-slate-400">
-                          B = 64 • 8 blok • omni.dat
+                          Pertemuan 10 • Operasi File
                         </span>
                       </div>
                       <div className="h-1.5 w-full overflow-hidden rounded bg-slate-800">
@@ -3394,14 +3399,14 @@ read(fd, buf, 5);`}
           </div>
         )}
 
-        {/* Panel Mini-game (Tahap 5: Pemulihan omni.dat) */}
+        {/* Panel Mini-game (Tahap 5: Pemulihan data.txt) */}
         {activePanel === "minigame" && (
           <div className="absolute inset-0 z-20 flex items-center justify-center bg-black/80 p-4">
             <div className="flex max-h-[520px] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-purple-400/50 bg-slate-950">
               {/* ===== HEADER (tetap di atas) ===== */}
               <div className="flex shrink-0 items-center justify-between border-b border-purple-400/25 px-5 py-3">
                 <span className="font-mono text-sm font-bold uppercase text-purple-300">
-                  MINI-GAME — PEMULIHAN omni.dat {minigameDone ? "(SELESAI)" : ""}
+                  MINI-GAME — PEMULIHAN data.txt {minigameDone ? "(SELESAI)" : ""}
                 </span>
                 <span className="rounded-full border border-purple-400/60 bg-purple-950/60 px-3 py-1 font-mono text-xs font-bold text-purple-300">
                   {minigameDone
@@ -3427,52 +3432,51 @@ read(fd, buf, 5);`}
                   </div>
                 )}
 
-                {/* Setting dunia */}
+                {/* Skenario */}
                 <div className="rounded-lg border border-cyan-400/40 bg-cyan-950/30 px-4 py-2.5 font-mono text-xs text-cyan-200">
-                  SETTING SISTEM BERKAS: B = 64 byte per blok • Total 8 blok •
-                  Berkas: <strong>omni.dat</strong>
+                  SKENARIO: Berkas <strong>data.txt</strong> • isi{" "}
+                  <strong>&quot;halo\n&quot;</strong> (5 byte) • Sumber:
+                  Pertemuan 10 • Operasi File
                 </div>
 
-                {/* ===== VISUAL BLOK & STATE BERKAS (area status) ===== */}
+                {/* ===== VISUAL BYTE & STATE BERKAS (area status) ===== */}
                 <section className="space-y-3 rounded-lg border border-white/10 bg-slate-900/60 p-4">
                   <div className="font-mono text-xs font-bold uppercase text-slate-400">
-                    Status Memori
+                    Status Berkas
                   </div>
 
-                  <div className="grid grid-cols-8 gap-2">
-                    {Array.from({ length: 8 }).map((_, i) => {
-                      const used = mgView.used.includes(i);
-                      const cursorBlock =
-                        mgView.exists && mgView.size > 0
-                          ? Math.floor(
-                              Math.min(mgView.cursor, mgView.size - 1) / 64
-                            )
-                          : -1;
-                      const hasCursor = used && cursorBlock === i;
+                  <div className="grid grid-cols-6 gap-2">
+                    {["h", "a", "l", "o", "\\n", "EOF"].map((ch, i) => {
+                      const isEnd = i === 5;
+                      const filled = !isEnd && mgView.hasData;
+                      const hasPointer =
+                        mgView.entry === "ada" && mgView.pointer === i;
 
                       return (
                         <div
-                          key={`blk-${i}`}
+                          key={`byte-${i}`}
                           className="flex flex-col items-center gap-1"
                         >
                           <div
                             className={`flex w-full flex-col items-center rounded-md border py-2 font-mono ${
-                              used
+                              filled
                                 ? "border-purple-300 bg-purple-500/40 text-purple-100"
                                 : "border-white/15 bg-slate-950 text-slate-500"
                             }`}
                           >
-                            <span className="text-sm font-bold">{i}</span>
+                            <span className="text-sm font-bold">
+                              {isEnd ? "EOF" : filled ? ch : "·"}
+                            </span>
                             <span className="text-[10px]">
-                              {used ? "terpakai" : "bebas"}
+                              {isEnd ? "akhir" : `byte ${i}`}
                             </span>
                           </div>
                           <span
                             className={`h-3 font-mono text-[10px] ${
-                              hasCursor ? "text-amber-300" : "text-transparent"
+                              hasPointer ? "text-amber-300" : "text-transparent"
                             }`}
                           >
-                            ▲ cursor
+                            ▲ pointer
                           </span>
                         </div>
                       );
@@ -3482,27 +3486,27 @@ read(fd, buf, 5);`}
                   <div className="grid grid-cols-2 gap-2 font-mono text-xs sm:grid-cols-4">
                     <div className="rounded border border-white/10 bg-slate-950 px-2.5 py-1.5 text-center text-cyan-200">
                       <div className="text-[10px] uppercase text-slate-500">
-                        omni.dat
+                        directory entry
                       </div>
-                      {mgView.exists ? "terdaftar" : "belum terdaftar"}
+                      {mgView.entry}
                     </div>
                     <div className="rounded border border-white/10 bg-slate-950 px-2.5 py-1.5 text-center text-cyan-200">
                       <div className="text-[10px] uppercase text-slate-500">
                         size
                       </div>
-                      {mgView.size}
+                      {mgView.size} B
                     </div>
                     <div className="rounded border border-white/10 bg-slate-950 px-2.5 py-1.5 text-center text-cyan-200">
                       <div className="text-[10px] uppercase text-slate-500">
-                        cursor
+                        file pointer
                       </div>
-                      {mgView.cursor}
+                      {mgView.pointer}
                     </div>
                     <div className="rounded border border-white/10 bg-slate-950 px-2.5 py-1.5 text-center text-cyan-200">
                       <div className="text-[10px] uppercase text-slate-500">
-                        blok bebas
+                        block data
                       </div>
-                      {8 - mgView.used.length}
+                      {mgView.block}
                     </div>
                   </div>
                 </section>
@@ -3514,7 +3518,7 @@ read(fd, buf, 5);`}
                       <p className="font-serif text-lg font-semibold leading-snug text-slate-100">
                         Pulihkan{" "}
                         <code className="font-mono text-base text-cyan-300">
-                          omni.dat
+                          data.txt
                         </code>
                         . Klik operasi sesuai urutan eksekusi yang benar (dari
                         pertama sampai terakhir).
